@@ -45,7 +45,7 @@ mkdir -p "$APP"
   -framework UIKit -framework Foundation -framework WebKit \
   -framework AVFoundation -framework AudioToolbox \
   -framework Security -framework CoreGraphics \
-  -lresolv -Wl,-dead_strip \
+  -lresolv -Xlinker -dead_strip \
   -o "$APP/RaccoonBuddy"
 
 cp app/Info.plist "$APP/Info.plist"
