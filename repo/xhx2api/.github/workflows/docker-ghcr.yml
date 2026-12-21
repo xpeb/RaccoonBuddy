@@ -1,0 +1,80 @@
+name: docker
+
+# 构建并推送多平台镜像到 GHCR。
+# 触发：push main / 打 tag / 手动。
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# 同一提交的「push main 构建」与「release 打的 tag 触发构建」共用一组：后者会取消前者，
+# 保证 push 出来的 dev-<sha> 镜像不会在 tag 构建（带正式 VERSION）之后把它覆盖掉。
+concurrency:
+  group: docker-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          elif [[ "$(git log -1 --pretty=%B)" == *"[skip release]"* ]]; then
+            # release 的 bump 提交（[skip release]）里 version.go 已是刚发布的版本号：
+            # 直接取它，面板侧栏/顶栏才显示 v0.1.x 而不是 dev-<sha>。
+            V="$(sed -n 's/^var Version = "\(.*\)"/\1/p' internal/version/version.go | head -n1 || true)"
+            if [[ "$V" == v* ]]; then
+              echo "version=${V}" >> "$GITHUB_OUTPUT"
+            else
+              echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            # 普通 main 提交默认 dev-<sha>；release 工作流会在打完 tag 后显式
+            # dispatch 本工作流的 tag 构建（ref=tag），用正式版本号覆盖 sha-<commit> 镜像。
+            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+          echo "resolved: $(tail -n1 "$GITHUB_OUTPUT" | sed 's/^version=//')"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
+            type=raw,value=main,enable=${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.ver.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

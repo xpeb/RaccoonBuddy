@@ -1,0 +1,157 @@
+{
+  "listen": "0.0.0.0:7867",
+  "api_key": "",
+  "auth_dir": "./auths",
+  "state_file": "./data/state.json",
+  "default_model": "raccoon-090dd3",
+  "aliases": {
+    "gpt-4o": "raccoon-090dd3",
+    "gpt-4o-mini": "raccoon-090dd3",
+    "gpt-4": "raccoon-090dd3",
+    "gpt-4.1": "raccoon-090dd3",
+    "gpt-4.1-mini": "raccoon-090dd3",
+    "gpt-5": "raccoon-090dd3",
+    "gpt-5-mini": "raccoon-090dd3",
+    "claude-sonnet-4-20250514": "raccoon-090dd3",
+    "claude-3-5-sonnet-20241022": "raccoon-090dd3",
+    "claude-3-7-sonnet-20250219": "raccoon-090dd3",
+    "o3": "raccoon-090dd3",
+    "o4-mini": "raccoon-090dd3",
+    "sn-kimi-k3": "sn-kimi-k3-1-pro"
+  },
+  "upstream": {
+    "llm_base": "",
+    "auth_base": "",
+    "points_base": "",
+    "origin": "",
+    "timeout_seconds": 120,
+    "header_timeout_seconds": 180,
+    "idle_timeout_seconds": 300,
+    "user_agent": "",
+    "client_version": "",
+    "catalog_cache_file": "./data/model_catalog.json",
+    "nonstream_via_stream": [],
+    "proxy": {
+      "enabled": false,
+      "template": "socks5h://poolclient-{account}:<password>@pool.livetest.cn:2090",
+      "scope": "points",
+      "dial_timeout_seconds": 10,
+      "egress_check_url": "",
+      "egress_ttl_minutes": 30
+    },
+    "egress": {
+      "mode": "off",
+      "local_ips": [],
+      "identity_source": "uid"
+    }
+  },
+  "cooldown": {
+    "plan_credit": "12h",
+    "soft_rate": "15s",
+    "soft_rate_max": "5m"
+  },
+  "pool": {
+    "strategy": "round_robin",
+    "max_in_flight": 10,
+    "queue_wait": "2s",
+    "breaker_threshold": 3,
+    "breaker_cooldown": "10m",
+    "breaker_cooldown_max": "2h",
+    "degrade_threshold": 5,
+    "degrade_cooldown": "10m",
+    "idle_weight_per_hour": 0.5,
+    "idle_weight_max": 5,
+    "v2_tokens_per_min": 40000,
+    "v2_budget_reject": false,
+    "v2_max_in_flight": 2
+  },
+  "schedule": {
+    "checkin_hours": [
+      9
+    ],
+    "keepalive_hours": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+    "checkin_enabled": true,
+    "keepalive_enabled": true,
+    "balance_refresh_enabled": true,
+    "balance_refresh_minutes": 5,
+    "include_disabled_in_tasks": false,
+    "new_account_grace_days": 3,
+    "concurrency": 2,
+    "daily_claim_enabled": true,
+    "browser_path": "",
+    "daily_claim_min_interval": 20,
+    "winter_checkin_enabled": true,
+    "winter_checkin_hours": [9, 15],
+    "token_renew_enabled": true,
+    "token_renew_days": 3
+  },
+  "session_sticky": {
+    "enabled": false,
+    "ttl": "30m",
+    "gc_interval": "5m",
+    "prefix_affinity": false
+  },
+  "prompt": {
+    "mode": "passthrough",
+    "file": ""
+  },
+  "logging": {
+    "request_archive_enabled": true,
+    "request_retention_days": 7,
+    "request_archive_max_mb": 100,
+    "request_client_info": true
+  },
+  "server": {
+    "read_timeout": "300s",
+    "prefill_heartbeat_seconds": 15
+  },
+  "panel": {
+    "title": "小浣熊网关"
+  },
+  "import": {
+    "client_dirs": []
+  },
+  "login": {
+    "enabled": true,
+    "app_name": "办公小浣熊客户端",
+    "callback_base": ""
+  },
+  "images": {
+    "enabled": true,
+    "timeout_seconds": 600,
+    "response_format": "url",
+    "return_url": true,
+    "max_total_mb": 2048,
+    "public_base": "",
+    "dir": "",
+    "cos": {
+      "enabled": false,
+      "secret_id": "",
+      "secret_key": "",
+      "bucket": "",
+      "region": "ap-guangzhou",
+      "prefix": "xhx",
+      "base_url": "",
+      "public_read": true,
+      "signed_ttl_seconds": 0
+    },
+    "aliases": [
+      "gpt-image-1",
+      "gpt-image-1-mini",
+      "gpt-image-2",
+      "gpt-image-2.5",
+      "dall-e-2",
+      "dall-e-3"
+    ],
+    "generations_accepts_image": false,
+    "url_input": true,
+    "url_fetch_timeout_seconds": 30,
+    "url_fetch_allow_hosts": []
+  },
+  "models": {
+    "hidden": [],
+    "include_upstream_hidden": true,
+    "redirect": {}
+  },
+  "shutdown_timeout_seconds": 10
+}

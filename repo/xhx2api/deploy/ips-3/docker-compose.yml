@@ -1,0 +1,51 @@
+# xhx2api · ips-3 部署声明（2026-12-15 从 ai-prod 迁入）
+#
+# 源（唯一真源）：github.com/rsfree/xhx2api —— Go 单二进制 + 内嵌面板。
+#
+# 🔴 为什么迁到 ips-3 并且 network_mode: host：
+#   ips-3 的 32 个公网 IP 直接绑在宿主 wan 网卡上，本地多 IP 出口
+#   （config.json 的 upstream.egress.mode=local）用 net.Dialer.LocalAddr
+#   把每个账号的源地址钉死在自己的出口 IP 上（见 internal/upstream/egress.go）。
+#   bridge 网络下容器里只有自己的 veth，绑不上宿主机公网 IP —— 出口隔离直接失效。
+#
+# 代价（必读）：
+#   1. host 网络下 ports 段无效，端口收敛只能靠 config.json 的 listen 写成
+#      127.0.0.1:39026（否则等于监听 0.0.0.0:39026）；
+#   2. 容器不再有独立网络命名空间 → 端口冲突会直接体现在宿主机上；
+#   3. 公网入口一律 nginx + xhx2api.1task.cn，绝不把 39026 裸到公网。
+#
+# 与 ai-prod 版本的其它差异：
+#   - 容器以镜像内 uid 10001(app) 运行 ⇒ 宿主 ./auths ./data ./conf 必须 chown 10001:10001；
+#   - 定时任务按本地时区排程 ⇒ 必须 TZ=Asia/Shanghai；
+#   - 配置必须**目录挂载**（./conf:/app/conf）—— 面板保存走「写 .tmp → rename」，
+#     单文件 bind mount 的 rename 会 EBUSY（2026-10-29 ai-prod 实测）。
+#
+# 镜像：ghcr.io/rsfree/xhx2api（CI 的 docker workflow 在 push main 时构建多架构镜像，
+#   tag 为 main / latest / sha-<7位>）。钉 sha-<7位>，回滚靠改它，不靠 latest。
+name: xhx2api
+
+services:
+  xhx2api:
+    image: ghcr.io/rsfree/xhx2api:${XHX2API_IMAGE_TAG:-latest}
+    container_name: xhx2api
+    restart: unless-stopped
+    # 容器主进程是 PID 1：无头 Chrome 的孤儿子进程需要 docker-init(tini) 回收，
+    # 否则每铸造一次验证码就留下一批 zombie 子进程（长时间累积会顶满进程表）。
+    init: true
+    network_mode: host
+    user: "${PUID:-10001}:${PGID:-10001}"
+    # 覆盖镜像默认的 `-config /app/config.json`，指到目录挂载里。
+    entrypoint: ["/app/xhx2api", "-config", "/app/conf/config.json"]
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ./auths:/app/auths           # 账号凭证（JWT/refresh）—— 等同明文密码，权限 700
+      - ./data:/app/data             # 池状态 state.json + egress.json + 用量 + 请求日志 + 目录缓存
+      - ./conf:/app/conf             # 配置目录（内含 config.json）；必须目录挂载，理由见文件头
+    healthcheck:
+      # /healthz 恒 200（不依赖账号健康度），可作存活断言。
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:39026/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

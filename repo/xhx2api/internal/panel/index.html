@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小浣熊网关 · 控制台</title>
+<!-- 站点图标：内嵌 SVG（/panel/favicon.svg），侧栏 .brand 复用同一张。 -->
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<!-- 移动端适配必须排在主样式之后：@media 覆盖依赖层叠顺序 -->
+<link rel="stylesheet" href="mobile.css">
+</head>
+<body>
+<div id="app" hidden>
+<div class="shell">
+  <nav class="nav" id="navDrawer" aria-label="主导航">
+    <div class="brand">
+      <img class="mark" src="favicon.svg" alt="" width="26" height="26" aria-hidden="true">
+      <div>
+        <div class="name">小浣熊网关</div>
+        <div class="sub" id="navSub">xiaohuanxiong.com</div>
+      </div>
+    </div>
+    <ul>
+      <li class="nav-h first">运营</li>
+      <li class="nav-i"><a href="#accounts" data-view="accounts" class="on">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.3c.7-2.6 2.7-3.9 5-3.9s4.3 1.3 5 3.9"/></svg>
+        账号池</a></li>
+      <li class="nav-h">观测</li>
+      <li class="nav-i"><a href="#usage" data-view="usage">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 13.4h10.8"/><path d="M4.9 13.4V8.7M8 13.4V4.4M11.1 13.4v-3.2"/></svg>
+        用量</a></li>
+      <li class="nav-i"><a href="#errors" data-view="errors">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2L14 12.4a.9.9 0 0 1-.8 1.4H2.8a.9.9 0 0 1-.8-1.4z"/><path d="M8 6.3v3.2"/><circle cx="8" cy="11.6" r=".6" fill="currentColor" stroke="none"/></svg>
+        错误分布</a></li>
+      <li class="nav-i"><a href="#points" data-view="points">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="5" rx="4.7" ry="2.1"/><path d="M3.3 5v3.3c0 1.2 2.1 2.1 4.7 2.1s4.7-.9 4.7-2.1V5"/><path d="M3.3 8.3v3.3c0 1.2 2.1 2.1 4.7 2.1s4.7-.9 4.7-2.1V8.3"/></svg>
+        积分</a></li>
+      <li class="nav-h">配置</li>
+      <li class="nav-i"><a href="#models" data-view="models">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.9l5.2 2.9v6.3L8 14.1 2.8 11.1V4.8z"/><path d="M2.8 4.8L8 7.7l5.2-2.9M8 7.7v6.4"/></svg>
+        模型</a></li>
+      <li class="nav-i"><a href="#config" data-view="config">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 5.4h10.8M2.6 10.6h10.8"/><circle cx="6" cy="5.4" r="1.7"/><circle cx="10" cy="10.6" r="1.7"/></svg>
+        配置</a></li>
+      <li class="nav-i"><a href="#logs" data-view="logs">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="2.9" width="11.6" height="10.2" rx="1.7"/><path d="M5.1 6.4l1.9 1.7-1.9 1.7M8.7 10.1h2.5"/></svg>
+        运行日志</a></li>
+    </ul>
+    <div class="sig">
+      <div class="row"><span class="pulse" id="navPulse"></span><span id="navState">连接中</span></div>
+      <div class="row" style="margin-top:5px"><span id="navVer" title="网关版本">v-</span></div>
+    </div>
+  </nav>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="icon ghost nav-btn" id="navBtn" aria-label="打开导航" aria-controls="navDrawer" aria-expanded="false">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+      </button>
+      <h2 id="ttl">账号池</h2>
+      <span class="sep">/</span>
+      <span class="meta" id="subMeta">-</span>
+      <div class="grow"></div>
+      <span class="meta" id="topVer" title="网关 / 面板版本">-</span>
+      <button class="icon ghost" id="btnTheme" title="切换明暗（跟随系统 → 浅色 → 深色）" aria-label="切换主题">
+        <svg id="icoTheme" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8z"/></svg>
+      </button>
+      <button id="btnRefresh">刷新</button>
+      <button class="primary" id="btnAdd">添加账号</button>
+    </div>
+
+    <!-- ══ 账号池 ══ -->
+    <section class="view" id="view-accounts">
+      <div class="stats">
+        <div class="stat" data-filter="all"><div class="v" id="sTotal">-</div><div class="k">账号总数</div></div>
+        <div class="stat good" data-filter="ok"><div class="v" id="sHealthy">-</div><div class="k">可用</div></div>
+        <div class="stat warn" data-filter="cool"><div class="v" id="sCooling">-</div><div class="k">冷却中</div></div>
+        <div class="stat bad" data-filter="off"><div class="v" id="sDisabled">-</div><div class="k">已禁用</div></div>
+        <div class="stat warn" data-filter="paused"><div class="v" id="sPaused">-</div><div class="k">已暂停选号</div></div>
+        <div class="stat"><div class="v" id="sCredits">-</div><div class="k">积分剩余</div></div>
+        <div class="stat"><div class="v" id="sPaid">-</div><div class="k">付费号</div></div>
+        <div class="stat"><div class="v" id="sSticky">-</div><div class="k">粘性会话</div></div>
+      </div>
+
+      <!-- 异常汇总条：全池健康时用 hidden 整条不占位；计数口径与账号表状态筛选一致 -->
+      <div id="alertBar" hidden>
+        <span class="pulse warn" id="alertDot"></span>
+        <span id="alertText"></span>
+        <span class="chips" id="alertChips"></span>
+      </div>
+
+      <div class="box">
+        <header>
+          <h3>账号池</h3>
+          <span class="grow"></span>
+          <span class="note" id="accNote"></span>
+          <!-- 批量动作按「日常 → 维护」分组 -->
+          <span class="tgroup">
+            <button class="xs" id="btnCheckinAll">全部签到</button>
+            <button class="xs" id="btnWinterAll" title="自动跑当日冬季打卡案例并结算（每号一次 agent 对话）">冬季打卡</button>
+            <button class="xs" id="btnKeepaliveAll">保活续期</button>
+            <button class="xs" id="btnBalanceAll">刷新余额</button>
+          </span>
+          <span class="tsep" aria-hidden="true"></span>
+          <span class="tgroup">
+            <button class="xs" id="btnBindDeviceAll" title="给没有可信设备的号补绑。上游只给 bound=true 的号发每日积分">补绑设备</button>
+          </span>
+        </header>
+        <!-- 工具栏全是内存运算（在当前 overview 快照上过滤/排序/分页），不发新请求 -->
+        <div class="acc-tools">
+          <div class="row">
+            <div class="acc-search" id="accSearch">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4L14 14" stroke-linecap="round"/></svg>
+              <input id="accQ" type="search" placeholder="搜索手机号 / 昵称 / uid" autocomplete="off" spellcheck="false" aria-label="搜索账号">
+              <button class="clr" id="accQClear" type="button" title="清空搜索" aria-label="清空搜索">×</button>
+            </div>
+            <div class="chips" id="accStatusChips"></div>
+            <div class="chips" id="accKindChips"></div>
+            <span class="grow"></span>
+            <label class="sel-note">排序<select id="accSort" aria-label="排序方式">
+              <option value="default">异常优先</option>
+              <option value="paid">付费号优先</option>
+              <option value="credits_desc">积分 ↓</option>
+              <option value="credits_asc">积分 ↑</option>
+              <option value="fails_desc">失败次数 ↓</option>
+              <option value="success_desc">成功次数 ↓</option>
+              <option value="last_used">最近使用</option>
+              <option value="imported">导入时间</option>
+              <option value="name">昵称</option>
+            </select></label>
+            <label class="sel-note">每页<select id="accSize" aria-label="每页条数">
+              <option value="20">20</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+              <option value="200">200</option>
+              <option value="0">全部</option>
+            </select></label>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="acc dense">
+            <thead><tr>
+              <th scope="col" class="mark" aria-hidden="true"></th>
+              <th scope="col">账号</th><th scope="col">状态</th><th scope="col">签到</th><th scope="col">积分</th>
+              <th scope="col">成功 / 失败</th><th scope="col">在途</th><th scope="col">用量</th>
+              <th scope="col">最近使用</th>
+              <th scope="col" title="access_token（IAM 票）到期时间；无 refresh_token 的号临期由保活自动密码重登续期（没密码会先自动设密并落盘）">到期</th>
+              <th scope="col" class="c-acts"></th>
+            </tr></thead>
+            <tbody id="accBody"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="accPager">
+          <span class="info" id="accPageInfo"></span>
+          <span class="grow"></span>
+          <button class="xs ghost" id="accPrev" type="button">上一页</button>
+          <span class="info num" id="accPageNum"></span>
+          <button class="xs ghost" id="accNext" type="button">下一页</button>
+        </div>
+      </div>
+
+      <div class="box" id="schedBox">
+        <header>
+          <h3>调度器 <span class="hint">定时任务配置与最近一轮执行结果</span></h3>
+          <span class="grow"></span>
+          <span class="note" id="schedNote"></span>
+        </header>
+        <div class="tbl-wrap">
+          <table class="acc">
+            <thead><tr><th scope="col">任务</th><th scope="col">排程</th><th scope="col">最近一次</th></tr></thead>
+            <tbody id="schedBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ 用量 ══ -->
+    <section class="view" id="view-usage" hidden>
+      <div class="box">
+        <header>
+          <h3>用量总览 <span class="hint">按账号 / 按模型 / 按日累计 · 自进程启动或上次重置</span></h3>
+          <span class="grow"></span>
+          <span class="note" id="usNote">—</span>
+          <button class="xs" id="btnUsage">刷新</button>
+          <button class="xs danger" id="btnUsageReset">重置</button>
+        </header>
+        <div class="kpis" id="usStats"></div>
+      </div>
+
+      <div class="box">
+        <header>
+          <h3>用量明细</h3>
+          <span class="vtabs" id="usDimTabs">
+            <button data-dim="account" class="on">按账号</button>
+            <button data-dim="model">按模型</button>
+            <button data-dim="day">按日</button>
+          </span>
+          <span class="grow"></span>
+          <span class="note" id="usDimNote">—</span>
+          <label class="sel-note">排序
+            <select id="usSort">
+              <option value="total">合计 Token</option>
+              <option value="requests">请求数</option>
+              <option value="errors">失败数</option>
+            </select>
+          </label>
+        </header>
+        <div class="tbl-wrap">
+          <table class="acc zebra">
+            <thead id="usDimHead"></thead>
+            <tbody id="usDimBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ══ 错误分布（独立一级目录：排障视角，比用量明细更常看）══ -->
+    <section class="view" id="view-errors" hidden>
+      <div class="box">
+        <header>
+          <h3>错误分布 <span class="hint">按错误类型与归一化错误模板聚合 · 保留期内归档重建，重启不丢（重置清空）</span></h3>
+          <span class="grow"></span>
+          <span class="note" id="usErrNote">—</span>
+          <button class="xs" id="btnErrReload">刷新</button>
+          <button class="xs danger" id="btnErrReset">重置</button>
+        </header>
+        <div class="kpis k4 err-kpis" id="usErrStats"></div>
+        <div class="pad err-dist" id="usErrDist">
+          <div class="err-dist-h">
+            <span class="err-sec-t">错误类型分布</span>
+            <span class="grow"></span>
+            <span class="note" id="usErrStatusNote"></span>
+          </div>
+          <div class="err-seg" id="usErrSeg" aria-hidden="true"></div>
+          <div class="chips err-kinds" id="usErrKinds"></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <header>
+          <h3>高频错误模板 <span class="hint">按次数降序 · 同一模板已合并</span></h3>
+          <span class="grow"></span>
+          <span class="note" id="usErrListNote">—</span>
+        </header>
+        <div class="tbl-wrap">
+          <table class="acc zebra err-tbl">
+            <thead><tr>
+              <th scope="col" class="mark" aria-hidden="true"></th>
+              <th scope="col" class="num">次数</th>
+              <th scope="col" class="num">占比</th>
+              <th scope="col">类型</th>
+              <th scope="col">错误模板</th>
+              <th scope="col">涉及模型</th>
+              <th scope="col">最近出现</th>
+              <th scope="col">最近请求</th>
+            </tr></thead>
+            <tbody id="usErrBody"></tbody>
+          </table>
+        </div>
+        <div class="pad hint">错误模板只抹掉 request id / uuid / 长随机串等动态值，保留模型名、错误码与参数区间；点类型标签可筛选，点「复制原文」拿到最近一条完整错误文案，点请求 ID 跳到请求记录定位具体请求。统计来自请求归档（保留期内），进程重启后自动重建；点「重置」清空并从当前时刻重新累计。</div>
+      </div>
+    </section>
+
+    <!-- ══ 积分 ══ -->
+    <section class="view" id="view-points" hidden>
+      <div class="box">
+        <header>
+          <h3>积分来源 <span class="hint">每日 300 + 任务奖励 + 邀请活动（任务进度实时读上游任务面板）</span></h3>
+          <span class="grow"></span>
+          <span class="note" id="pointsNote">—</span>
+          <button class="xs" id="btnPointsRefresh">刷新</button>
+        </header>
+        <div class="pad hint" id="pointsIntro">积分全自动领取：每日 300 由网关用无头浏览器自动过滑块领取（当天领、7 天有效，失败按小时自动重试）；新人三笔一次性奖励入池即领（注册礼包上游自动发放，桌面端 / 移动端网关自动补领并重试）；「任务 / 邀请」列实时读上游任务面板（points/v1/tasks）并自动刷新：新人任务、受邀专属任务（7 日活跃、首次付费）与邀请好友进度，上游新增任务会自动出现。</div>
+        <div class="tbl-wrap">
+          <table class="acc zebra">
+            <thead><tr>
+              <th scope="col">账号</th><th scope="col">余额</th><th scope="col">近 7 天消耗</th><th scope="col">预计可用</th>
+              <th scope="col">每日 300</th><th scope="col">新人礼</th><th scope="col">桌面端奖励</th><th scope="col">移动端奖励</th>
+              <th scope="col">任务 / 邀请</th>
+              <th scope="col">有效期至</th><th scope="col"></th>
+            </tr></thead>
+            <tbody id="ptsBody"></tbody>
+          </table>
+        </div>
+        <div class="pad hint" id="pointsHint">可自动化的积分（每日 300、桌面端 / 移动端一次性奖励）由网关调度器后台自动领取，无需手动操作；「立即补领」仅作应急兜底，调的是上游幂等接口，领过返回 granted=false，不会重复加分。任务状态与邀请金额来自上游任务面板：已知任务映射中文名与积分，未知任务按原始 key 展示；邀请码点击可复制。</div>
+      </div>
+    </section>
+
+    <!-- ══ 模型 ══ -->
+    <section class="view" id="view-models" hidden>
+      <div class="box" id="mdRedirectBox">
+        <header>
+          <h3>模型重定向 <span class="hint">客户端用左边名字调用 → 自动改写成右边上游 id；保存即生效</span></h3>
+          <span class="grow"></span>
+          <span class="note" id="mdRedirectNote">—</span>
+          <button class="xs" type="button" id="btnAddRedirect">+ 添加一行</button>
+          <button class="xs primary" type="button" id="btnSaveRedirects">保存重定向</button>
+        </header>
+        <div class="pad">
+          <div class="rdr-list" id="mdRedirectRows"></div>
+          <datalist id="mdModelIds"></datalist>
+          <div class="hint rdr-hint">上游 id 常带 <code>sn-</code> 这类非标准前缀（如 <code>sn-deepseek-v4-1-flash-1017</code>）：左边填客户端习惯调用的名字（如 <code>deepseek-flash</code>），右边填上游 id（可从下拉选）。重定向名会出现在 <code>/v1/models</code> 供客户端发现；旧 <code>aliases</code> 仍生效，冲突时以这里为准；<code>models.hidden</code> 里的目标会被拒绝。按回车可直接保存。</div>
+        </div>
+      </div>
+      <div class="box">
+        <header>
+          <h3>模型目录 <span class="hint">上游目录 · 别名 · 实测耗时 · 点模型 ID 或别名可复制</span></h3>
+          <span class="grow"></span>
+          <span class="note" id="mdNote">—</span>
+          <button class="xs" id="btnModels">从上游刷新</button>
+        </header>
+        <div class="fbar" id="mdFilter">
+          <input id="mdQ" type="search" placeholder="搜索模型 ID / 名称 / 别名" aria-label="搜索模型">
+          <select id="mdPromo" aria-label="按价格筛选">
+            <option value="">全部价格</option>
+            <option value="promo">折扣 / 限时免费</option>
+            <option value="free">限时免费</option>
+            <option value="discount">折扣（非免费）</option>
+          </select>
+          <select id="mdCap" aria-label="按能力筛选">
+            <option value="">全部能力</option>
+            <option value="default">默认模型</option>
+            <option value="reasoning">支持思考</option>
+            <option value="vision">支持视觉</option>
+            <option value="unlisted">上游未列出</option>
+            <option value="hidden">已拉黑</option>
+          </select>
+          <select id="mdSort" aria-label="排序方式">
+            <option value="default">上游默认顺序</option>
+            <option value="rate">积分倍率 低 → 高</option>
+            <option value="context">上下文长度 大 → 小</option>
+            <option value="output">最大输出 大 → 小</option>
+            <option value="name">模型 ID A → Z</option>
+          </select>
+          <span class="grow"></span>
+          <span class="note" id="mdCount"></span>
+          <button class="xs ghost" id="mdReset" title="清空全部筛选条件">重置</button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="acc md">
+            <thead><tr>
+              <th scope="col" class="mark" aria-hidden="true"></th>
+              <th scope="col">模型 / 功能</th><th scope="col">积分倍率</th><th scope="col">标签</th>
+              <th scope="col">上下文长度</th><th scope="col">最大输出</th><th scope="col">别名</th><th scope="col">实测</th>
+            </tr></thead>
+            <tbody id="mdBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="box">
+        <header><h3>计费口径 <span class="hint">按实测拟合，仅供估算；实际以积分流水为准</span></h3></header>
+        <div class="pad hint" id="mdBilling"></div>
+      </div>
+    </section>
+
+    <!-- ══ 配置 ══ -->
+    <section class="view" id="view-config" hidden>
+      <div class="box">
+        <header>
+          <h3>配置 <span class="hint">保存即热生效；标「需重启」的字段改完要重启进程</span></h3>
+          <span class="vtabs" id="configView">
+            <button type="button" data-view="form" class="on">表单</button>
+            <button type="button" data-view="json">JSON</button>
+          </span>
+          <span class="grow"></span>
+          <span class="note" id="cfgPath"></span>
+        </header>
+        <div class="pad hint" id="cfgHelp">表单只提交它管的键（服务端合并，不丢其它键）；JSON 视图以提交内容为准，删掉的行会真正删除。切换表单 → JSON 会把当前表单值合入后再编辑。</div>
+      </div>
+      <form id="cfgForm">
+        <div id="config-form"></div>
+        <div class="box" id="config-json-box" hidden>
+          <header><h3>JSON 全量编辑 <span class="hint">替换模式：没写进去的已知键等于删除</span></h3></header>
+          <div class="pad"><textarea id="config-editor" spellcheck="false" style="min-height:420px"></textarea></div>
+        </div>
+        <div class="savebar">
+          <span class="note" id="cfgNote"></span>
+          <span class="grow"></span>
+          <button type="button" id="btnCfgReload">放弃修改</button>
+          <button type="submit" class="primary" id="btnCfgSave">保存配置</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ══ 运行日志（请求记录 + 运行日志，对齐 workbuddy2api 的日志视图）══ -->
+    <section class="view" id="view-logs" hidden>
+      <div class="box">
+        <header>
+          <h3>请求记录 <span class="hint">筛选与搜索均在已拉取条目上做，不发新请求；重启后最近 500 条从归档恢复，顶部指标自本次进程启动起算</span></h3>
+          <span class="grow"></span>
+          <span class="note" id="reqSummary">—</span>
+          <span class="note" id="reqNote">—</span>
+        </header>
+        <div class="fbar" id="reqFilter">
+          <input id="reqQ" type="search" placeholder="搜索手机号 / 模型 / 账号 / 协议 / 错误 / IP" aria-label="搜索请求记录">
+          <select id="reqOutcome" aria-label="按结果筛选">
+            <option value="">全部结果</option>
+            <option value="ok">成功</option>
+            <option value="err">失败</option>
+          </select>
+          <select id="reqLimit" aria-label="读取条数">
+            <option value="100" selected>最近 100 条</option>
+            <option value="300">最近 300 条</option>
+            <option value="500">最近 500 条</option>
+          </select>
+          <span class="grow"></span>
+          <span class="note" id="reqCount">—</span>
+          <button class="xs" id="btnReqReload">重新读取</button>
+        </div>
+        <div class="tbl-wrap req-wrap" id="reqWrap">
+          <table class="acc req">
+            <thead><tr>
+              <th scope="col">时间</th><th scope="col">协议</th><th scope="col">模式</th><th scope="col">模型</th><th scope="col">账号</th>
+              <th scope="col" title="入口 IP（客户端来源）→ 出口 IP（账号出站）">IP 出入口</th>
+              <th scope="col">状态</th><th scope="col" class="num">耗时</th>
+              <th scope="col" class="num" title="发起上游请求到收到首字节/首帧的耗时；非流式为完整响应到达的时间">首字耗时</th>
+              <th scope="col" class="num" title="第一行：输入 / 输出 tokens；第二行：缓存读取（命中）tokens">Token</th>
+              <th scope="col" class="num" title="输出 tokens ÷ 生成秒数：流式取首字之后的时段，非流式按端到端耗时">TPS</th>
+              <th scope="col">溯源</th><th scope="col">备注</th>
+            </tr></thead>
+            <tbody id="reqBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="box">
+        <header>
+          <h3>运行日志</h3>
+          <span class="grow"></span>
+          <span class="note" id="logNote">最近 300 行</span>
+          <button class="xs" id="btnLogPin">自动滚动：开</button>
+        </header>
+        <pre id="logBox"></pre>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+
+<!-- 抽屉遮罩：仅 ≤760px 由 mobile.js 切 .on；桌面端 display:none -->
+<div class="nav-veil" id="navVeil"></div>
+
+<!-- 添加账号 -->
+<div class="veil" id="addVeil">
+  <div class="dlg" style="width:640px">
+    <header>
+      <h3>添加账号</h3>
+      <div class="tabs" id="addTabs">
+        <button class="tab on" data-tab="paste">粘贴凭证</button>
+        <button class="tab" data-tab="qr">微信扫码</button>
+        <button class="tab" data-tab="device">浏览器授权</button>
+        <button class="tab" data-tab="client">客户端目录</button>
+        <button class="tab" data-tab="sms">手机号</button>
+        <button class="tab" data-tab="password">账号密码</button>
+      </div>
+    </header>
+    <div class="body">
+      <div class="tab-panel" id="addTab-paste">
+        <p class="hint">支持三种内容：账号 JSON（含 access_token / refresh_token）、只粘贴 access_token、或 <code>office-raccoon://auth/callback?...</code> 授权回调链接。</p>
+        <textarea id="import-content" placeholder='{"access_token":"eyJ…","refresh_token":"eyJ…"}' style="min-height:130px"></textarea>
+        <div class="row-end">
+          <button class="primary" id="btn-import-submit">导入</button>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="addTab-qr" hidden>
+        <p class="hint"><b>当前不可用</b>：上游已改版——<code>/login/mp</code> 落地页返回 404（2026-10-26 实测），
+          而轮询端点仍对任意 code 回 <code>pending</code>，说明二维码内容改由上游生成。
+          请改用「浏览器授权」或「粘贴凭证」。</p>
+        <div class="qr-wrap">
+          <img id="qr-image" alt="登录二维码" width="220" height="220" hidden>
+          <div class="qr-status" id="qr-status">点击「刷新二维码」开始</div>
+        </div>
+        <div class="row-end">
+          <button id="btn-qr-start">刷新二维码</button>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="addTab-device" hidden>
+        <p class="hint"><b>优先自动过滑块</b>：填手机号 + 密码 → 网关先用 IAM 密码登录拿 token（免验证码），
+          再在无头浏览器里打开授权页、点「确认授权」，出现阿里云安全验证就用脚本轨迹自动拖（最多重试 4 次），
+          拿到授权码直接换成桌面端票入池（带 <code>refresh_token</code>，可自动续期）。</p>
+        <div class="grid2">
+          <label class="fld"><span class="lb">手机号</span>
+            <input type="text" id="auto-auth-phone" placeholder="手机号（默认 +86）" inputmode="numeric" autocomplete="username">
+          </label>
+          <label class="fld"><span class="lb">密码</span>
+            <input type="password" id="auto-auth-password" placeholder="账号密码（已设过密码）" autocomplete="current-password">
+          </label>
+        </div>
+        <div class="inline" style="margin-top:8px;flex-wrap:wrap">
+          <button class="primary" id="btn-auto-auth" type="button">自动授权（优先过滑块）</button>
+          <span class="hint" id="auto-auth-status"></span>
+        </div>
+        <p class="hint">自动过不了（滑块被风控拒绝 / 页面要求重新登录）时会自动切到下面的<b>内嵌浏览器</b>，
+          让你在实时画面里手动完成，不会卡住。</p>
+        <p class="hint" style="margin-top:10px">不填密码、直接手动授权：点「内嵌浏览器打开」→ 在面板里登录 → 确认授权
+          （遇到滑块直接拖动完成）。授权页会回跳到 <code id="callback-base">—</code>，网关自动换票入池。</p>
+        <p class="hint">内嵌浏览器跑在网关机器上，不依赖你本机能否访问回跳地址；也可以「新窗口打开」或复制链接。
+          若回跳后页面打不开，<b>把地址栏那一整条链接复制到「粘贴凭证」里</b>效果一样——链接里的 code 就是凭证。</p>
+        <p class="hint" id="device-warn" hidden></p>
+        <div class="inline" style="margin-top:10px;flex-wrap:wrap">
+          <button id="btn-device-start">内嵌浏览器打开</button>
+          <button id="btn-device-external">新窗口打开</button>
+          <button id="btn-device-copy">复制授权链接</button>
+          <span class="hint" id="device-status"></span>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="addTab-client" hidden>
+        <p class="hint">直接读本机「商汤小浣熊」桌面客户端留下的凭据，省得手工挖 token。
+          <b>只读</b>：不改任何文件、不删任何东西。</p>
+        <p class="hint" id="client-empty" hidden>
+          本机没找到客户端凭据。装过客户端并登录过才会写这个文件；面板部署在服务器上时这里是空的属于正常，
+          用「浏览器授权」或「手机号」即可。</p>
+        <div id="client-list" class="scan-list"></div>
+        <div class="inline" style="margin-top:10px;flex-wrap:wrap">
+          <button id="btn-client-scan">扫描本机</button>
+          <button class="primary" id="btn-client-import" disabled>导入选中</button>
+          <span class="hint" id="client-status"></span>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="addTab-sms" hidden>
+        <p class="hint">手机号 + 短信验证码登录（未注册手机号会按上游规则自动注册）。发码前要过一次人机验证，点「发送验证码」会弹出验证框。</p>
+        <label class="fld"><span class="lb">手机号</span>
+          <div class="inline">
+            <input type="text" id="sms-phone" placeholder="手机号（默认 +86）" inputmode="numeric" autocomplete="tel">
+            <button id="btn-sms-send">发送验证码</button>
+          </div>
+        </label>
+        <label class="fld"><span class="lb">短信验证码</span>
+          <div class="inline">
+            <input type="text" id="sms-code" placeholder="6 位短信验证码" inputmode="numeric" maxlength="6">
+            <button class="primary" id="btn-sms-login">登录</button>
+          </div>
+        </label>
+        <div class="grid2">
+          <label class="fld"><span class="lb">邀请码（选填）</span>
+            <input type="text" id="sms-invite-code" placeholder="好友邀请链接里的 code（32 位）" autocomplete="off">
+          </label>
+          <label class="fld"><span class="lb">邀请人 uid（旧归因字段，选填）</span>
+            <input type="text" id="sms-inviter" placeholder="纯数字" inputmode="numeric">
+          </label>
+        </div>
+        <label class="fld"><span class="lb">登录通道</span>
+          <select id="sms-channel">
+            <option value="iam">IAM（网页通道，默认）</option>
+            <option value="desktop">桌面端（会带回 refresh_token）</option>
+          </select>
+        </label>
+        <div class="hint">两条通道的验证码不通用，发码用哪条、验码就得用哪条（这里会自动配对）。
+          桌面端通道额外带回 <code>refresh_token</code>，票到期前可自动续期。</div>
+        <div class="hint" style="margin-top:6px"><b>邀请活动</b>：填好友邀请链接里的 <code>code</code>，好友注册你得 1500 分，
+          完成后续任务再得 1500 分（最多 20 人）；旧的「邀请人 uid」只是归属字段，不给积分。</div>
+        <div class="hint" style="margin-top:6px"><b>可信设备与通道无关</b>：导入后在账号池点「补绑设备」即可，
+          上游只给 <code>trusted_device.bound=true</code> 的号发每日 300 分。</div>
+        <div class="hint" id="sms-status" style="margin-top:8px"></div>
+        <div id="captcha-element"></div>
+        <details class="hint" id="sms-manual" style="margin-top:8px">
+          <summary>人机验证加载不出来？手动填票据</summary>
+          <p>面板域名不在上游验证码白名单时，控件会初始化失败（服务器部署常见）。
+             此时在浏览器打开 <code>xiaohuanxiong.com/login</code> → 手机号登录 → 点「发送验证码」，
+             F12 在 Network 里找 <code>send_sms</code> 请求，复制请求体里的 <code>captcha_param</code> 粘到下面。</p>
+          <div class="inline">
+            <input type="text" id="sms-captcha-manual" placeholder="captcha_param">
+            <button id="btn-sms-send-manual">用这个票据发码</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="tab-panel" id="addTab-password" hidden>
+        <p class="hint">手机号 + 账号密码登录（账号需已设置密码）。<b>不需要短信验证码</b>，IAM 票到期后也能反复用密码重登；
+          没设过密码的接码号，先在账号池该行点「设密码」。</p>
+        <label class="fld"><span class="lb">手机号</span>
+          <input type="text" id="pwd-phone" placeholder="手机号（默认 +86）" inputmode="numeric" autocomplete="username">
+        </label>
+        <label class="fld"><span class="lb">密码</span>
+          <input type="password" id="pwd-password" placeholder="账号密码" autocomplete="current-password">
+        </label>
+        <div class="row-end">
+          <button class="primary" id="btn-pwd-login">密码登录</button>
+        </div>
+        <div class="hint">密码登录与短信登录走同一套平台身份：拿到的是同一张 IAM 票（30 天、无续期令牌），
+          登录后同样会自动确认会话、补齐资料并补绑可信设备。</div>
+        <div class="hint" id="pwd-status" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <footer>
+      <span class="grow"></span>
+      <button id="btnCloseAdd">关闭</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 设置登录密码（账号池行内「设密码」） -->
+<div class="veil" id="setpwdVeil">
+  <div class="dlg" style="width:440px">
+    <header>
+      <h3>设置登录密码</h3>
+      <div class="hint" id="setpwd-target">—</div>
+    </header>
+    <div class="body">
+      <label class="fld"><span class="lb">新密码</span>
+        <input type="password" id="setpwd-new" placeholder="8–32 位，字符类至少三类" autocomplete="new-password">
+      </label>
+      <label class="fld"><span class="lb">确认密码</span>
+        <input type="password" id="setpwd-confirm" placeholder="再输入一次" autocomplete="new-password">
+      </label>
+      <div class="hint">8–32 位非空格英文字符，大写字母 / 小写字母 / 数字 / 特殊字符至少三类。
+        密码加密后随请求发给上游，不写入配置、凭证或日志。设好后可在「添加账号 → 账号密码」用手机号 + 密码登录。</div>
+      <div class="hint" id="setpwd-status" style="margin-top:8px"></div>
+    </div>
+    <footer>
+      <span class="grow"></span>
+      <button id="btn-setpwd-cancel" type="button">取消</button>
+      <button class="primary" id="btn-setpwd-save" type="button">保存</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 内嵌浏览器：手动过安全验证 / 浏览器授权（画面由网关侧无头浏览器经 WS 推送） -->
+<div class="veil" id="browserVeil">
+  <div class="dlg" style="width:920px">
+    <header>
+      <h3 id="browserTitle">内嵌浏览器</h3>
+      <div class="hint" id="browserStatus">—</div>
+    </header>
+    <div class="body">
+      <div class="browser-wrap" id="browserWrap">
+        <canvas id="browserCanvas" width="1280" height="800" tabindex="0" aria-label="内嵌浏览器画面"></canvas>
+        <div class="browser-overlay" id="browserOverlay">正在启动无头浏览器…</div>
+      </div>
+      <div class="hint browser-tip">画面来自网关内置的无头浏览器（最长 10 分钟）：鼠标拖动 / 点击 / 滚轮 / 键盘输入（含粘贴）都会送到该浏览器。
+        上方状态栏会依次提示「等待验证码组件响应」→「滑块已弹出：请按住最右侧的滑块手柄，拖到轨道最右边」→「验证通过，正在提交领取…」→「每日积分领取成功」。拖完没反应时看状态栏提示：
+        若提示「验证未完成」，点下方「弹出验证码」或「刷新页面」重新来一次（滑块关闭/失效后不会自己再弹）。</div>
+    </div>
+    <footer>
+      <span class="hint" id="browserFooterHint">会话仅本人可见，请勿在验证期间离开本页。</span>
+      <span class="grow"></span>
+      <button id="btnBrowserTrigger" type="button" hidden title="点击页面右下角的「点此开始安全验证」按钮，把滑块弹出来">弹出验证码</button>
+      <button id="btnBrowserReload" type="button" title="重新加载远程页面">刷新页面</button>
+      <button class="primary" id="btnBrowserClose" type="button">关闭</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 访问密钥：必须在 #app 外面（showLogin 会先隐藏 #app，放里面会跟着消失导致白屏） -->
+<div class="veil" id="modal-login" data-lock="1" hidden>
+  <div class="dlg" style="width:420px">
+    <header>
+      <h3>需要访问密钥</h3>
+      <div class="hint">该网关已启用 api_key 鉴权，请输入 config.json 中的密钥。若配置里 api_key 为空，直接点进入。</div>
+    </header>
+    <div class="body">
+      <form style="display:contents" id="login-form"><input type="password" id="login-key" placeholder="api_key" autocomplete="current-password"></form>
+      <div class="state err" id="login-msg" hidden style="margin-top:10px">密钥不正确，请重试。</div>
+    </div>
+    <footer>
+      <span class="grow"></span>
+      <button class="primary" id="btn-login">进入</button>
+    </footer>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="app.js"></script>
+<script src="mobile.js"></script>
+</body>
+</html>

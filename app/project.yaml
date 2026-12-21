@@ -1,0 +1,37 @@
+# RaccoonBuddy —— 本地 AI 网关 iOS 应用（Swift · WKWebView 引擎 · 内嵌 Go 网关 · 音频保活）
+# Go 网关（cmd/server）经 c-archive 编成 lib/libwb2api.a 链入 App；
+# WKWebView 加载统一网关 http://127.0.0.1:7890/panel/ 控制台；AVAudioPlayer 循环播放近静音音频保活。
+name: RaccoonBuddy
+display_name: RaccoonBuddy
+bundle_id: com.minis.raccoonbuddy
+version: "1.0"
+build: "21"
+min_ios: "17.0"
+sdk: /root/.ios-sdk/iPhoneOS27.1.sdk
+language: swift
+sources: [src/*.swift]
+frameworks: [UIKit, Foundation, WebKit, AVFoundation, AudioToolbox, Security, CoreGraphics]
+libs: ["lib/libwb2api.a"]
+resources: [assets_out/Assets.car]
+ldflags: ["-lresolv", "-Wl,-x", "-Wl,-dead_strip"]
+swift_version: "5"
+swift_optimize: true
+info:
+  UIApplicationSceneManifest:
+    UIApplicationSupportsMultipleScenes: false
+  UILaunchScreen:
+    UIColorName: LaunchBG
+    UIImageName: LaunchLogo
+  CFBundleIcons:
+    CFBundlePrimaryIcon:
+      CFBundleIconName: AppIcon
+  CFBundleIconName: AppIcon
+  UIBackgroundModes: [audio]
+  UIFileSharingEnabled: true
+  LSSupportsOpeningDocumentsInPlace: true
+  NSAppTransportSecurity:
+    NSAllowsArbitraryLoads: true
+    NSAllowsLocalNetworking: true
+  NSLocalNetworkUsageDescription: 本地网关只监听 127.0.0.1，用于在应用内提供控制台与 API。
+sign:
+  mode: adhoc

@@ -1,0 +1,4 @@
+app/build/
+app/lib/
+app/assets_out/
+.DS_Store

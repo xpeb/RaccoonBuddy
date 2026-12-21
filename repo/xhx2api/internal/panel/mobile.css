@@ -1,0 +1,216 @@
+/* mobile.css — 手机端（≤760px）适配层，与 workbuddy2api 面板同一套做法。
+ *
+ * 只放 ≤760px 生效的规则；>760px 时桌面端样式不受影响。
+ * 块外只允许一条「新增 DOM 默认不渲染」的声明（.nav-btn / .nav-veil）。
+ */
+.nav-btn, .nav-veil { display: none; }
+@media (max-width: 760px) {
+  /* 0. 主题跟随面板设置；退出手机浏览器「自动暗化/强制深色」 */
+  html[data-theme="dark"], html[data-theme="dark"] body { color-scheme: only dark; }
+  html[data-theme="light"], html[data-theme="light"] body { color-scheme: only light; }
+  html, body { height: 100%; -webkit-text-size-adjust: 100%; }
+
+  /* 1. 侧栏 → 抽屉（transform 走合成层，开合由 app.js / mobile.js 切 .open） */
+  /* 壳层退回单列：侧栏是 fixed 抽屉，不占主区列宽；少了这条主区只剩 390-208=182px */
+  .shell { grid-template-columns: 1fr; }
+  .nav {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 70;
+    width: 244px; max-width: 84vw; height: 100%;
+    flex-direction: column; align-items: stretch;
+    overflow-x: hidden; overflow-y: auto;
+    transform: translateX(-100%); transition: transform .22s ease;
+    border-right: 1px solid var(--line);
+  }
+  .nav.open { transform: translateX(0); }
+  .nav ul { display: block; padding: 10px 8px; }
+  .nav .sig { border-top: 1px solid var(--line-soft); }
+  .nav-btn { display: inline-flex; align-items: center; padding: 6px 8px; }
+  .nav-veil {
+    display: block; position: fixed; inset: 0; z-index: 65;
+    background: rgba(6,8,13,.55); opacity: 0; pointer-events: none;
+    transition: opacity .22s ease;
+  }
+  .nav-veil.on { opacity: 1; pointer-events: auto; }
+
+  /* 2. 顶栏：紧凑换行，隐藏分隔符与副标题 */
+  .topbar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; }
+  .topbar h2 { font-size: 15px; }
+  .topbar .sep, .topbar .meta { display: none; }
+  .topbar button { padding: 5px 9px; font-size: 12.5px; border-radius: 8px; }
+  .topbar button.icon { padding: 5px 8px; }
+  .topbar #btnAdd { padding: 5px 12px; }
+
+  /* 3. 宽表 → 卡片（字段名由 mobile.js 从表头抄进 data-l） */
+  .tbl-wrap { overflow: visible; }
+  .acc, .acc.md, .acc.req { display: block; width: 100%; min-width: 0; }
+  .acc thead { display: none; }
+  .acc tbody { display: block; }
+  .box:has(> .tbl-wrap) { background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+  .box:has(> .tbl-wrap) > header { padding: 2px 2px 8px; border-bottom: 0; }
+  .acc tr {
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: min-content; align-items: center; gap: 4px 8px;
+    padding: 8px 10px; margin-bottom: 8px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .acc tr:last-child { margin-bottom: 0; }
+  .acc tbody tr:hover { background: var(--surface); }
+  .acc td {
+    display: flex; align-items: center; flex-wrap: wrap; min-width: 0; padding: 0; border: 0;
+    font-size: 11.5px; line-height: 1.3; overflow-wrap: anywhere;
+  }
+  .acc td::before {
+    content: attr(data-l); flex: none; color: var(--ink-3);
+    font-size: 9.5px; line-height: 1.2; margin-right: 3px;
+    white-space: nowrap; letter-spacing: .2px;
+  }
+  .acc td:not([data-l])::before, .acc td.who::before, .acc td.acts::before { content: none; }
+  .acc .mark { display: none; }
+  .acc.md .mark { display: none; }
+  .acc td[colspan] { grid-column: 1 / -1; }
+  .acc tr > td { grid-column: span 4; }
+  .acc .who { display: block; min-width: 0; max-width: none; }
+  .acc .who .nm { font-size: 13.5px; line-height: 1.25; }
+  .acc .who .id { font-size: 10px; line-height: 1.3; margin-top: 1px; }
+  .acc .num { white-space: normal; }
+  .acc .tag { font-size: 10px; padding: 1px 7px; }
+  .acc .bar { flex: 1 1 auto; min-width: 18px; max-width: none; height: 2px; margin-top: 0; border-radius: 2px; }
+  .acc .usage-line { flex-wrap: wrap; gap: 3px; white-space: normal; }
+  .acc .usage-item { padding: 1px 5px; border-radius: 5px; }
+  .acc .usage-item b { font-size: 10px; }
+  .acc .usage-item em { font-size: 8.5px; }
+  .acc .acts { grid-column: 1 / -1; display: flex; gap: 5px; }
+  .acc .acts button { flex: 1 1 0; min-width: 0; padding: 5px 2px; font-size: 11.5px; white-space: nowrap; border-radius: 8px; }
+
+  /* 账号卡：标题/状态 → 签到+积分 → 成功/在途/用量 → 最近使用 → 按钮 */
+  #accBody tr > .who { grid-column: 1 / 9; }
+  #accBody tr > td:nth-child(3) { grid-column: 9 / 13; flex-direction: column; align-items: flex-end; gap: 1px; justify-content: flex-start; }
+  #accBody tr > td:nth-child(3)::before { content: none; }
+  #accBody tr > td:nth-child(4) { grid-column: 1 / 4; }
+  #accBody tr > .cred { grid-column: 4 / 13; gap: 5px; }
+  #accBody tr > .cred .n { font-size: 10.5px; }
+  #accBody tr > td:nth-child(6) { grid-column: span 4; }
+  #accBody tr > td:nth-child(7) { grid-column: span 4; }
+  #accBody tr > .usage-cell { grid-column: span 4; }
+  #accBody tr > td:nth-child(9) { grid-column: 1 / 7; order: 1; }
+  #accBody tr > td:nth-child(10) { grid-column: 7 / 13; order: 1; justify-content: flex-end; gap: 4px; }
+  #accBody tr > .acts { order: 2; }
+
+  /* 积分表（11 列）：每日 300 带结论文案占 2/3 行；任务/邀请内容多单独占整行，
+     否则默认 span 4 会把标签挤到和相邻列叠字 */
+  #ptsBody tr > td:nth-child(5) { grid-column: span 8; }
+  #ptsBody tr > td.task-cell { grid-column: 1 / -1; min-width: 0; max-width: none; }
+
+  /* 模型重定向行：窄屏改成两行（请求名 / 上游 id），删除按钮竖跨两行 */
+  .rdr-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "k del" "v del";
+  }
+  .rdr-row .rdr-arrow { display: none; }
+
+  /* 调度器（3 列）：任务整行，排程/最近一次各半行 */
+  #schedBody tr > td:nth-child(1) { grid-column: 1 / 13; font-weight: 600; }
+  #schedBody tr > td:nth-child(2) { grid-column: 1 / 8; }
+  #schedBody tr > td:nth-child(3) { grid-column: 8 / 13; justify-content: flex-end; text-align: right; }
+
+  /* 模型卡：模型名+描述 → 倍率/标签/上下文/输出 → 别名 → 实测 */
+  #mdBody tr > .who { grid-column: 1 / 13; display: flex; flex-wrap: wrap; gap: 0 6px; }
+  #mdBody tr > .who .nm { flex: 0 1 auto; }
+  #mdBody tr > .who .id { flex: 0 1 auto; }
+  #mdBody tr > td:nth-child(3), #mdBody tr > td:nth-child(4),
+  #mdBody tr > td:nth-child(5), #mdBody tr > td:nth-child(6) { grid-column: span 3; }
+  #mdBody tr > td:nth-child(7) { grid-column: 1 / 9; }
+  #mdBody tr > td:nth-child(8) { grid-column: 9 / 13; justify-content: flex-end; }
+
+  /* 请求记录（13 列）：时间/协议、模式、模型、账号、IP、状态/耗时，然后
+     首字耗时 / Token / TPS 三格一行，溯源 + 备注收尾 */
+  .acc.req tr > td { grid-column: span 3; }
+  .acc.req .clip, .acc.req .clip.rid { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  #reqBody tr > td:nth-child(1) { grid-column: 1 / 7; }
+  #reqBody tr > td:nth-child(2) { grid-column: 7 / 13; justify-content: flex-end; }
+  #reqBody tr > td:nth-child(3) { grid-column: span 4; }
+  #reqBody tr > td:nth-child(4) { grid-column: 1 / 13; }
+  #reqBody tr > td:nth-child(5) { grid-column: 1 / 13; }
+  #reqBody tr > td:nth-child(6) { grid-column: 1 / 13; }
+  #reqBody tr > td:nth-child(7) { grid-column: 1 / 7; }
+  #reqBody tr > td:nth-child(8) { grid-column: 7 / 13; justify-content: flex-end; }
+  #reqBody tr > td:nth-child(9), #reqBody tr > td:nth-child(10), #reqBody tr > td:nth-child(11) { grid-column: span 4; }
+  #reqBody tr > td:nth-child(10) .note { margin-left: 6px; }
+  #reqBody tr > td:nth-child(12) { grid-column: span 4; }
+  #reqBody tr > td:nth-child(13) { grid-column: span 8; }
+  .req-wrap { max-height: 70vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+
+  /* 用量 / 积分（zebra 表）：首列整行，其余每格 4/12 */
+  .acc.zebra tr > td.mark + td, .acc.zebra tr > td:first-child { grid-column: 1 / -1; }
+  .acc.zebra tr > td { grid-column: span 4; }
+  .acc.zebra tbody tr, .acc.zebra tbody tr:nth-child(even) { background: var(--surface); }
+
+  /* 筛选栏 / 维度切换 / KPI 收紧 */
+  .fbar { padding: 8px 10px; gap: 6px; }
+  .fbar > input, .fbar > select { padding: 5px 8px; font-size: 12px; }
+  .fbar > input[type=search] { min-width: 0; flex: 1 1 140px; }
+  .vtabs { padding: 2px; flex-wrap: wrap; }
+  .vtabs button { padding: 3px 9px; font-size: 12px; }
+  .kpis { gap: 8px; padding: 10px 11px 2px; }
+  .kpi { padding: 8px 10px 9px 12px; border-radius: 10px; }
+
+  /* 4. 弹层 / toast */
+  .veil.on { padding: 10px; }
+  .dlg { max-width: 100%; max-height: 92vh; }
+  .dlg header { padding: 11px 12px 9px; }
+  .dlg header h3 { font-size: 13.5px; }
+  .dlg .body { padding: 11px; }
+  .dlg footer { padding: 9px 11px; gap: 7px; flex-wrap: wrap; }
+  .dlg footer button { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; }
+  .dlg .tabs { margin: 8px 0 0; }
+  .tab-panel + .tab-panel { margin: 0 -11px; padding: 12px 11px 0; }
+  #toasts { left: 12px; right: 12px; bottom: 12px; align-items: stretch; }
+  .tst { max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+  label.fld { margin-bottom: 9px; }
+  label.fld > .lb { font-size: 11.5px; margin-bottom: 3px; }
+  label.fld > .hint, .hint { font-size: 10.5px; margin-top: 2px; }
+  input, select { padding: 6px 9px; font-size: 12.5px; border-radius: 8px; }
+  button { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; }
+  .switch { padding: 6px 0; }
+  .switch .lb { font-size: 12.5px; }
+  .hr { margin: 2px 0 11px; }
+
+  /* 5. 其余栅格与列表收紧 */
+  .view { padding: 10px 10px 40px; }
+  .stats { border-radius: 12px; margin-bottom: 10px; }
+  .stat { padding: 7px 9px; min-width: 0; }
+  .stat .v { font-size: 15px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+  .stat .k { font-size: 9.5px; margin-top: 1px; }
+  .box { border-radius: 12px; margin-bottom: 12px; }
+  .box > header { gap: 6px 8px; padding: 9px 11px; }
+  .box > header h3 { font-size: 12.5px; white-space: normal; }
+  .box > header .note { white-space: normal; }
+  .box .pad { padding: 11px; }
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .field-wide { grid-column: auto; }
+  .savebar { padding: 11px 12px; flex-wrap: wrap; }
+  #logBox { padding: 10px; max-height: 60vh; font-size: 11px; }
+
+  /* 6. 长不可断字符串兜底 */
+  .box > header h3, .brand .sub, .nav .sig, .dlg header h3, .dlg header .hint,
+  .hint, .note, .state { min-width: 0; overflow-wrap: anywhere; }
+  .who .nm, .who .id { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .tag { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .usage-cell { min-width: 0; }
+}
+
+@media (max-width: 760px) {
+  .err-kinds { gap: 6px; }
+  .err-dist { padding-top: 10px; }
+  .err-seg { height: 6px; margin-bottom: 8px; }
+  .acc.err-tbl { display: block; width: 100%; min-width: 0; }
+  #usErrBody tr > td.mark + td,
+  #usErrBody tr > td:nth-child(2),
+  #usErrBody tr > td:nth-child(3),
+  #usErrBody tr > td:nth-child(4) { grid-column: span 4; }
+  #usErrBody tr > td.err-cell { grid-column: 1 / -1; display: block; min-width: 0; max-width: none; }
+  #usErrBody tr > td.err-cell::before { display: block; margin-bottom: 3px; }
+  #usErrBody tr > td.err-models { grid-column: 1 / -1; }
+  #usErrBody tr > td:nth-child(7),
+  #usErrBody tr > td:nth-child(8) { grid-column: span 6; }
+}
