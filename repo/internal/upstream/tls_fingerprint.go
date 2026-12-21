@@ -1,3 +1,5 @@
+//go:build !iosgw
+
 package upstream
 
 import (

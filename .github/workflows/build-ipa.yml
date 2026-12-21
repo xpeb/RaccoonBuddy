@@ -1,0 +1,39 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: repo/go.mod
+          cache-dependency-path: repo/go.sum
+
+      - name: Build IPA
+        run: sh scripts/build_macos.sh
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RaccoonBuddy-ipa
+          path: app/build/RaccoonBuddy.ipa
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" app/build/RaccoonBuddy.ipa \
+            --title "RaccoonBuddy $TAG" \
+            --notes "Automated IPA build from ${GITHUB_SHA}" \
+            --target "${GITHUB_SHA}"
