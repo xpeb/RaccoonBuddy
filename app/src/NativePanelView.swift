@@ -189,8 +189,14 @@ struct NativePanelView: View {
             HStack {
                 Text("配置").font(.headline)
                 Spacer()
+                if model.selectedTab == .workbuddy {
+                    Button("检查更新") { Task { await dash.checkUpdateWB(key: model.apiKey()) } }.font(.caption)
+                }
                 Button("重新加载") { Task { await dash.fetchConfig(tab: model.selectedTab, key: model.apiKey()) } }
                     .font(.caption)
+            }
+            if let u = dash.updateText, !u.isEmpty {
+                Text(u).font(.caption2).foregroundStyle(.secondary)
             }
             if let path = dash.configPath, !path.isEmpty {
                 Text(path).font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1)
@@ -228,6 +234,10 @@ struct NativePanelView: View {
                     .buttonStyle(.borderedProminent).tint(Gateway.accent)
                 Divider()
                 Text("浏览器授权登录").font(.subheadline.weight(.semibold))
+                Picker("登录站点", selection: $dash.wbLoginRealm) {
+                    Text("国内版").tag("cn")
+                    Text("国际版").tag("global")
+                }.pickerStyle(.segmented)
                 Button("开始 OAuth 登录") { Task { await dash.startWBLogin(tab: model.selectedTab, key: model.apiKey()) } }
                     .buttonStyle(.bordered)
             } else {
@@ -265,6 +275,8 @@ struct NativePanelView: View {
                     }
                 case 3:
                     TextField("手机号", text: $dash.smsPhone).textFieldStyle(.roundedBorder).keyboardType(.phonePad)
+                    TextField("captcha_param（滑块票据，可手动粘贴）", text: $dash.smsCaptcha)
+                        .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
                     HStack {
                         TextField("验证码", text: $dash.smsCode).textFieldStyle(.roundedBorder).keyboardType(.numberPad)
                         Button("发送") { Task { await dash.sendXHXSms(tab: model.selectedTab, key: model.apiKey()) } }
@@ -605,6 +617,9 @@ struct NativePanelView: View {
                 } else {
                     actionButton("禁用", .disable, uid: uid, disabled: false, destructive: true)
                 }
+                if model.selectedTab == .xhx {
+                    actionButton("补绑", .bindDevice, uid: uid, disabled: disabled)
+                }
                 Spacer(minLength: 0)
                 actionButton("移除", .remove, uid: uid, disabled: false, destructive: true)
             }
@@ -667,6 +682,9 @@ final class NativeDashboardModel: ObservableObject {
     @Published var passwordPhone = ""
     @Published var password = ""
     @Published var qrContent: String?
+    @Published var smsCaptcha = ""
+    @Published var wbLoginRealm = "cn"
+    @Published var updateText: String?
     @Published var usageHours = 24
     @Published var requestLogs: [RequestItem] = []
     private var loginTimer: Timer?
@@ -836,7 +854,7 @@ final class NativeDashboardModel: ObservableObject {
     @MainActor
     func startWBLogin(tab: GatewayTab, key: String) async {
         loginStatus = "正在发起登录…"
-        let (code, obj) = await postJSON(Gateway.workbuddyBase + "/panel/api/login/start", key: key, body: ["realm": "cn"])
+        let (code, obj) = await postJSON(Gateway.workbuddyBase + "/panel/api/login/start", key: key, body: ["realm": wbLoginRealm])
         guard code == 200, let url = obj["url"] as? String, let state = obj["state"] as? String else {
             loginStatus = "发起失败：" + ((obj["error"] as? String) ?? "HTTP \(code)"); return
         }
@@ -974,7 +992,7 @@ final class NativeDashboardModel: ObservableObject {
     func sendXHXSms(tab: GatewayTab, key: String) async {
         loginStatus = "正在发送验证码…"
         let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/login/sms/send", key: key,
-                                    body: ["phone": smsPhone, "nation_code": "+86"], timeout: 30)
+                                    body: ["phone": smsPhone, "nation_code": "+86", "captcha_param": smsCaptcha], timeout: 30)
         loginStatus = c == 200 ? "验证码已发送" : "发送失败：" + ((o["error"] as? String) ?? "HTTP \(c)")
     }
 
@@ -1027,6 +1045,15 @@ final class NativeDashboardModel: ObservableObject {
             _ = await postJSON(Gateway.xhxBase + "/panel/api/models/refresh", key: key, body: [:], timeout: 60)
             await fetchModels(tab: .xhx, key: key)
         }
+    }
+
+    @MainActor
+    func checkUpdateWB(key: String) async {
+        let obj = await getJSON(Gateway.workbuddyBase + "/panel/api/update", key: key)
+        if let msg = obj["message"] as? String, !msg.isEmpty { updateText = msg }
+        else if let latest = obj["latest"] as? String, !latest.isEmpty { updateText = "最新版本：" + latest }
+        else if let err = obj["error"] as? String { updateText = err }
+        else { updateText = "当前已是最新版本" }
     }
 
     @MainActor
@@ -1164,6 +1191,7 @@ struct LogItem: Identifiable {
 
 enum AccountAction: String {
     case checkin, balance, pause, resume, disable, revive, remove
+    case bindDevice = "bind-device"
 }
 
 struct ConfirmAction: Identifiable {
