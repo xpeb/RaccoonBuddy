@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import UIKit
 import CoreImage.CIFilterBuiltins
 
@@ -10,6 +11,11 @@ struct NativePanelView: View {
     @State private var confirm: ConfirmAction?
     @State private var notice: String?
     @State private var section = 0
+    @State private var showCockpitImporter = false
+    @State private var promptAction: PromptAction?
+    @State private var promptText = ""
+    @State private var billsText: String?
+    @State private var showBills = false
 
     var body: some View {
         ScrollView {
@@ -67,6 +73,35 @@ struct NativePanelView: View {
                 Task { await run(action, uid: uid) }
             }
             Button("取消", role: .cancel) { confirm = nil }
+        }
+        .fileImporter(isPresented: $showCockpitImporter, allowedContentTypes: [.json, .data], allowsMultipleSelection: false) { result in
+            if case .success(let urls) = result, let url = urls.first {
+                let ok = url.startAccessingSecurityScopedResource()
+                let data = try? Data(contentsOf: url)
+                if ok { url.stopAccessingSecurityScopedResource() }
+                if let data {
+                    Task { await dash.uploadCockpit(data: data, filename: url.lastPathComponent, key: model.apiKey()) }
+                }
+            }
+        }
+        .alert(promptAction?.title ?? "", isPresented: Binding(get: { promptAction != nil }, set: { if !$0 { promptAction = nil } }), presenting: promptAction) { p in
+            TextField(p.placeholder, text: $promptText)
+            Button("取消", role: .cancel) { promptAction = nil }
+            Button("确定") {
+                let uid = p.uid, kind = p.kind, text = promptText
+                promptAction = nil
+                Task { await dash.submitPrompt(kind: kind, uid: uid, text: text, key: model.apiKey()) }
+            }
+        }
+        .sheet(isPresented: $showBills) {
+            NavigationView {
+                ScrollView {
+                    Text(billsText ?? "加载失败").font(.caption.monospaced()).padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .navigationTitle("账单")
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { showBills = false } } }
+            }
         }
         .overlay(alignment: .bottom) {
             if let notice {
@@ -232,6 +267,8 @@ struct NativePanelView: View {
                 TextField("昵称（可选）", text: $dash.addNickname).textFieldStyle(.roundedBorder)
                 Button("导入 API Key") { Task { await dash.addWorkBuddyKey(tab: model.selectedTab, key: model.apiKey()) } }
                     .buttonStyle(.borderedProminent).tint(Gateway.accent)
+                Button("导入 Cockpit 文件") { showCockpitImporter = true }
+                    .buttonStyle(.bordered)
                 Divider()
                 Text("浏览器授权登录").font(.subheadline.weight(.semibold))
                 Picker("登录站点", selection: $dash.wbLoginRealm) {
@@ -619,6 +656,12 @@ struct NativePanelView: View {
                 }
                 if model.selectedTab == .xhx {
                     actionButton("补绑", .bindDevice, uid: uid, disabled: disabled)
+                    Button("优先级") { promptAction = PromptAction(uid: uid, kind: .priority); promptText = "100" }
+                        .font(.caption.weight(.medium)).buttonStyle(.bordered)
+                    Button("设密") { promptAction = PromptAction(uid: uid, kind: .setPassword); promptText = "" }
+                        .font(.caption.weight(.medium)).buttonStyle(.bordered)
+                    Button("账单") { Task { billsText = await dash.fetchBills(uid: uid, key: model.apiKey()); showBills = true } }
+                        .font(.caption.weight(.medium)).buttonStyle(.bordered)
                 }
                 Spacer(minLength: 0)
                 actionButton("移除", .remove, uid: uid, disabled: false, destructive: true)
@@ -1057,6 +1100,58 @@ final class NativeDashboardModel: ObservableObject {
     }
 
     @MainActor
+    func uploadCockpit(data: Data, filename: String, key: String) async {
+        guard let url = URL(string: Gateway.workbuddyBase + "/panel/api/import/cockpit") else { return }
+        let boundary = "----RaccoonBuddy" + UUID().uuidString
+        var body = Data()
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: application/json\r\n\r\n".data(using: .utf8)!)
+        body.append(data)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+        req.httpMethod = "POST"
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        if !key.isEmpty { req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        req.httpBody = body
+        do {
+            let (d, resp) = try await session.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let obj = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
+            if code == 200 {
+                loginStatus = "Cockpit 导入成功：" + "\(obj["imported"] ?? 0) 个账号"
+                await refresh(tab: .workbuddy, key: key)
+            } else {
+                loginStatus = "导入失败：" + ((obj["error"] as? String) ?? "HTTP \(code)")
+            }
+        } catch { loginStatus = "导入失败：\(error.localizedDescription)" }
+    }
+
+    @MainActor
+    func submitPrompt(kind: PromptKind, uid: String, text: String, key: String) async {
+        let enc = uid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uid
+        if kind == .priority {
+            let p = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 100
+            let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/accounts/" + enc + "/priority", key: key, body: ["priority": p])
+            if c != 200 { error = o["error"] as? String ?? "设置失败" }
+        } else {
+            let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/accounts/" + enc + "/set-password", key: key, body: ["password": text], timeout: 60)
+            if c != 200 { error = o["error"] as? String ?? "设置失败" }
+        }
+        await refresh(tab: .xhx, key: key)
+    }
+
+    @MainActor
+    func fetchBills(uid: String, key: String) async -> String {
+        let enc = uid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uid
+        let obj = await getJSON(Gateway.xhxBase + "/panel/api/accounts/" + enc + "/bills?limit=50", key: key)
+        if let err = obj["error"] as? String { return err }
+        if let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys]),
+           let s = String(data: data, encoding: .utf8) { return s }
+        return "暂无账单"
+    }
+
+    @MainActor
     func fetchRequests(tab: GatewayTab, key: String) async {
         let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
         let path = tab == .workbuddy ? "/panel/api/request_logs?limit=100" : "/panel/api/requests?limit=100"
@@ -1172,6 +1267,15 @@ extension Dictionary where Key == String, Value == Any {
     }
 }
 
+
+enum PromptKind { case priority, setPassword }
+struct PromptAction: Identifiable {
+    let id = UUID()
+    let uid: String
+    let kind: PromptKind
+    var title: String { kind == .priority ? "设置优先级（正整数）" : "设置登录密码" }
+    var placeholder: String { kind == .priority ? "100" : "新密码" }
+}
 
 struct RequestItem: Identifiable {
     let id = UUID()
