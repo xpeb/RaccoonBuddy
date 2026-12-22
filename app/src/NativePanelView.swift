@@ -20,6 +20,7 @@ struct NativePanelView: View {
                     Text("配置").tag(4)
                     Text("添加").tag(5)
                     Text("积分").tag(6)
+                    Text("任务").tag(7)
                 }
                 .pickerStyle(.segmented)
                 if let err = dash.error {
@@ -35,6 +36,7 @@ struct NativePanelView: View {
                 case 4: configSection
                 case 5: addSection
                 case 6: pointsSection
+                case 7: tasksSection
                 default:
                     summary
                     accounts
@@ -262,6 +264,109 @@ struct NativePanelView: View {
         }
     }
 
+    private var tasksSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("任务中心").font(.headline)
+                Spacer()
+                Button("刷新") { Task { await dash.fetchTasks(tab: model.selectedTab, key: model.apiKey()) } }
+                    .font(.caption)
+            }
+            if model.selectedTab == .workbuddy {
+                let rows = dash.tasksWB
+                if rows.isEmpty {
+                    Text("暂无任务数据").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        let uid = row["uid"] as? String ?? ""
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text((row["nickname"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? uid)
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text("可领 \(row.int("claimable")) · 已领 \(row.int("claimed"))")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            if let err = row["error"] as? String, !err.isEmpty {
+                                Text(err).font(.caption2).foregroundStyle(.red)
+                            }
+                            if let tasks = row["tasks"] as? [[String: Any]] {
+                                ForEach(Array(tasks.enumerated()), id: \.offset) { _, t in
+                                    HStack(spacing: 6) {
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text((t["title"] as? String) ?? (t["task_code"] as? String) ?? "-")
+                                                .font(.caption.weight(.medium)).lineLimit(1)
+                                            Text("进度 \(t.int("current"))/\(t.int("target"))" + ((t["credit"] as? NSNumber).map { " · +$0 积分" } ?? ""))
+                                                .font(.caption2).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        if (t["claimed"] as? Bool) == true {
+                                            Text("已领").font(.caption2).foregroundStyle(.green)
+                                        } else if (t["claimable"] as? Bool) == true {
+                                            Button("领取") {
+                                                Task { await dash.claimWBTask(uid: uid, code: t["task_code"] as? String ?? "", key: model.apiKey()) }
+                                            }
+                                            .font(.caption2).buttonStyle(.borderedProminent).tint(Gateway.accent)
+                                        } else if (t["accept_status"] as? String) == "" {
+                                            Button("接受") {
+                                                Task { await dash.acceptWBTask(uid: uid, code: t["task_code"] as? String ?? "", key: model.apiKey()) }
+                                            }
+                                            .font(.caption2).buttonStyle(.bordered)
+                                        }
+                                    }
+                                    .padding(.vertical, 3)
+                                }
+                            }
+                        }
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+            } else {
+                let rows = dash.tasksXHX
+                if rows.isEmpty {
+                    Text("暂无任务数据").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        let uid = row["uid"] as? String ?? ""
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text((row["nickname"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? uid)
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Button("补领积分") {
+                                    Task { await dash.claimXHXPoints(uid: uid, key: model.apiKey()) }
+                                }
+                                .font(.caption2).buttonStyle(.bordered)
+                            }
+                            if let err = row["error"] as? String, !err.isEmpty {
+                                Text(err).font(.caption2).foregroundStyle(.red)
+                            } else if let audit = row["audit"] as? [String: Any] {
+                                if let tasks = audit["tasks"] as? [String: Any] {
+                                    if let nu = tasks["new_user_task_states"] as? [[String: Any]], !nu.isEmpty {
+                                        Text("新人任务：\(nu.count) 项").font(.caption2).foregroundStyle(.secondary)
+                                        ForEach(Array(nu.enumerated()), id: \.offset) { _, t in
+                                            Text("· \(t["key"] as? String ?? "-")：\(t["status"] as? String ?? "-")")
+                                                .font(.caption2).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    if let inv = tasks["invite"] as? [String: Any] {
+                                        Text("邀请：已注册 \(inv.int("registered_invitee_count")) 人 · 剩余名额 \(inv.int("remaining_reward_invitees"))")
+                                            .font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                } else {
+                                    Text("已获取积分体检数据").font(.caption2).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+            }
+        }
+    }
+
     private var logsSection: some View {
         let list = dash.logs
         return VStack(alignment: .leading, spacing: 8) {
@@ -422,6 +527,8 @@ final class NativeDashboardModel: ObservableObject {
     @Published var loginURL: String?
     @Published var packagesWB: [[String: Any]] = []
     @Published var pointsXHX: [[String: Any]] = []
+    @Published var tasksWB: [[String: Any]] = []
+    @Published var tasksXHX: [[String: Any]] = []
     private var loginTimer: Timer?
     @Published var error: String?
 
@@ -450,6 +557,7 @@ final class NativeDashboardModel: ObservableObject {
             if section == 3 { await fetchLogs(tab: tab, key: key) }
             if section == 4 { await fetchConfig(tab: tab, key: key) }
             if section == 6 { await fetchPoints(tab: tab, key: key) }
+            if section == 7 { await fetchTasks(tab: tab, key: key) }
         }
     }
 
@@ -646,6 +754,43 @@ final class NativeDashboardModel: ObservableObject {
             let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             return (code, obj)
         } catch { return (0, ["error": error.localizedDescription]) }
+    }
+
+    @MainActor
+    func fetchTasks(tab: GatewayTab, key: String) async {
+        if tab == .workbuddy {
+            let obj = await getJSON(Gateway.workbuddyBase + "/panel/api/tasks/live?fresh=1", key: key)
+            tasksWB = (obj["accounts"] as? [[String: Any]]) ?? []
+            error = obj["error"] as? String
+        } else {
+            let obj = await getJSON(Gateway.xhxBase + "/panel/api/points", key: key)
+            tasksXHX = (obj["accounts"] as? [[String: Any]]) ?? []
+            error = obj["error"] as? String
+        }
+    }
+
+    @MainActor
+    func claimWBTask(uid: String, code: String, key: String) async {
+        let enc = uid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uid
+        let (c, o) = await postJSON(Gateway.workbuddyBase + "/panel/api/accounts/" + enc + "/tasks/claim", key: key,
+                                    body: ["task_code": code], timeout: 60)
+        if c == 200 { await fetchTasks(tab: .workbuddy, key: key) } else { error = o["error"] as? String ?? "领取失败" }
+    }
+
+    @MainActor
+    func acceptWBTask(uid: String, code: String, key: String) async {
+        let enc = uid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uid
+        let (c, o) = await postJSON(Gateway.workbuddyBase + "/panel/api/accounts/" + enc + "/tasks/accept", key: key,
+                                    body: ["task_codes": [code]], timeout: 30)
+        if c == 200 { await fetchTasks(tab: .workbuddy, key: key) } else { error = o["error"] as? String ?? "接受失败" }
+    }
+
+    @MainActor
+    func claimXHXPoints(uid: String, key: String) async {
+        let enc = uid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uid
+        let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/accounts/" + enc + "/points/claim", key: key,
+                                    body: [:], timeout: 60)
+        if c == 200 { await fetchTasks(tab: .xhx, key: key) } else { error = o["error"] as? String ?? "补领失败" }
     }
 
     @MainActor
