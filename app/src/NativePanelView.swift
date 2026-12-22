@@ -18,6 +18,8 @@ struct NativePanelView: View {
                     Text("用量").tag(2)
                     Text("日志").tag(3)
                     Text("配置").tag(4)
+                    Text("添加").tag(5)
+                    Text("积分").tag(6)
                 }
                 .pickerStyle(.segmented)
                 if let err = dash.error {
@@ -31,6 +33,8 @@ struct NativePanelView: View {
                 case 2: usageSection
                 case 3: logsSection
                 case 4: configSection
+                case 5: addSection
+                case 6: pointsSection
                 default:
                     summary
                     accounts
@@ -193,6 +197,71 @@ struct NativePanelView: View {
         }
     }
 
+    private var addSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("添加账号").font(.headline)
+            if model.selectedTab == .workbuddy {
+                TextField("API Key（ck_/pt_ 开头）", text: $dash.addKey)
+                    .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
+                TextField("UID（可选）", text: $dash.addUID).textFieldStyle(.roundedBorder)
+                TextField("昵称（可选）", text: $dash.addNickname).textFieldStyle(.roundedBorder)
+                Button("导入 API Key") { Task { await dash.addWorkBuddyKey(tab: model.selectedTab, key: model.apiKey()) } }
+                    .buttonStyle(.borderedProminent).tint(Gateway.accent)
+                Divider()
+                Text("浏览器授权登录").font(.subheadline.weight(.semibold))
+                Button("开始 OAuth 登录") { Task { await dash.startWBLogin(tab: model.selectedTab, key: model.apiKey()) } }
+                    .buttonStyle(.bordered)
+            } else {
+                Text("粘贴账号 JSON / access_token / 授权回调链接").font(.caption).foregroundStyle(.secondary)
+                TextEditor(text: $dash.importContent)
+                    .font(.caption.monospaced()).frame(minHeight: 140)
+                    .padding(6).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                Button("导入账号") { Task { await dash.importRaccoon(tab: model.selectedTab, key: model.apiKey()) } }
+                    .buttonStyle(.borderedProminent).tint(Gateway.accent)
+                Divider()
+                Text("浏览器授权登录").font(.subheadline.weight(.semibold))
+                Button("开始浏览器授权") { Task { await dash.startXHXLogin(tab: model.selectedTab, key: model.apiKey()) } }
+                    .buttonStyle(.bordered)
+            }
+            if let st = dash.loginStatus, !st.isEmpty {
+                Text(st).font(.caption).foregroundStyle(.secondary)
+            }
+            if let u = dash.loginURL, let url = URL(string: u) {
+                Link("打开授权页面", destination: url).font(.caption)
+            }
+        }
+    }
+
+    private var pointsSection: some View {
+        let list = dash.pointsAccounts(tab: model.selectedTab)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(model.selectedTab == .workbuddy ? "积分构成" : "积分体检").font(.headline)
+            if list.isEmpty {
+                Text("暂无数据").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(list.enumerated()), id: \.offset) { _, a in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text((a["nickname"] as? String) ?? (a["uid"] as? String) ?? "-").font(.subheadline.weight(.semibold))
+                            Spacer()
+                            if let r = a["remain"] as? NSNumber { Text("\(r.intValue) 分").font(.caption).foregroundStyle(.secondary) }
+                        }
+                        if let err = a["error"] as? String, !err.isEmpty {
+                            Text(err).font(.caption2).foregroundStyle(.red)
+                        } else if let packs = a["packages"] as? [[String: Any]] {
+                            Text("\(packs.count) 个积分包").font(.caption2).foregroundStyle(.secondary)
+                        } else {
+                            Text("已获取积分体检数据").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+        }
+    }
+
     private var logsSection: some View {
         let list = dash.logs
         return VStack(alignment: .leading, spacing: 8) {
@@ -345,6 +414,15 @@ final class NativeDashboardModel: ObservableObject {
     @Published var usageXHX: [String: Any] = [:]
     @Published var configText = ""
     @Published var configPath: String?
+    @Published var addKey = ""
+    @Published var addUID = ""
+    @Published var addNickname = ""
+    @Published var importContent = ""
+    @Published var loginStatus: String?
+    @Published var loginURL: String?
+    @Published var packagesWB: [[String: Any]] = []
+    @Published var pointsXHX: [[String: Any]] = []
+    private var loginTimer: Timer?
     @Published var error: String?
 
     private var timer: Timer?
@@ -371,6 +449,7 @@ final class NativeDashboardModel: ObservableObject {
             if section == 2 { await fetchUsage(tab: tab, key: key) }
             if section == 3 { await fetchLogs(tab: tab, key: key) }
             if section == 4 { await fetchConfig(tab: tab, key: key) }
+            if section == 6 { await fetchPoints(tab: tab, key: key) }
         }
     }
 
@@ -452,6 +531,121 @@ final class NativeDashboardModel: ObservableObject {
         } catch {
             return "保存失败：\(error.localizedDescription)"
         }
+    }
+
+    func pointsAccounts(tab: GatewayTab) -> [[String: Any]] {
+        tab == .workbuddy ? packagesWB : pointsXHX
+    }
+
+    @MainActor
+    func fetchPoints(tab: GatewayTab, key: String) async {
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        let path = tab == .workbuddy ? "/panel/api/packages" : "/panel/api/points"
+        let obj = await getJSON(base + path, key: key)
+        let arr = (obj["accounts"] as? [[String: Any]]) ?? []
+        if tab == .workbuddy { packagesWB = arr } else { pointsXHX = arr }
+        error = obj["error"] as? String
+    }
+
+    private func postJSON(_ urlString: String, key: String, body: [String: Any]?, timeout: TimeInterval = 30) async -> (Int, [String: Any]) {
+        guard let url = URL(string: urlString) else { return (0, ["error": "invalid url"]) }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !key.isEmpty { req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        if let body, let data = try? JSONSerialization.data(withJSONObject: body) { req.httpBody = data }
+        do {
+            let (data, resp) = try await session.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            return (code, obj)
+        } catch {
+            return (0, ["error": error.localizedDescription])
+        }
+    }
+
+    @MainActor
+    func addWorkBuddyKey(tab: GatewayTab, key: String) async {
+        let body: [String: Any] = ["access_token": addKey.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   "uid": addUID.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   "nickname": addNickname.trimmingCharacters(in: .whitespacesAndNewlines)]
+        let (code, obj) = await postJSON(Gateway.workbuddyBase + "/panel/api/accounts/add_apikey", key: key, body: body)
+        if code == 200 { loginStatus = "API Key 导入成功"; addKey = ""; await refresh(tab: .workbuddy, key: key) }
+        else { loginStatus = "导入失败：" + ((obj["error"] as? String) ?? "HTTP \(code)") }
+    }
+
+    @MainActor
+    func importRaccoon(tab: GatewayTab, key: String) async {
+        let (code, obj) = await postJSON(Gateway.xhxBase + "/panel/api/accounts/import", key: key,
+                                         body: ["content": importContent], timeout: 60)
+        if code == 200 { loginStatus = "账号导入成功"; importContent = ""; await refresh(tab: .xhx, key: key) }
+        else { loginStatus = "导入失败：" + ((obj["error"] as? String) ?? "HTTP \(code)") }
+    }
+
+    @MainActor
+    func startWBLogin(tab: GatewayTab, key: String) async {
+        loginStatus = "正在发起登录…"
+        let (code, obj) = await postJSON(Gateway.workbuddyBase + "/panel/api/login/start", key: key, body: ["realm": "cn"])
+        guard code == 200, let url = obj["url"] as? String, let state = obj["state"] as? String else {
+            loginStatus = "发起失败：" + ((obj["error"] as? String) ?? "HTTP \(code)"); return
+        }
+        loginURL = url
+        loginStatus = "请在浏览器完成登录…"
+        loginTimer?.invalidate()
+        var tries = 0
+        loginTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+            guard let self else { return }
+            tries += 1
+            if tries > 90 { t.invalidate(); self.loginStatus = "登录超时"; return }
+            Task {
+                let (c, o) = await self.postJSON(Gateway.workbuddyBase + "/panel/api/login/poll?state=" + (state.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? state), key: key, body: nil, timeout: 10)
+                if c == 200, (o["done"] as? Bool) == true {
+                    t.invalidate(); self.loginStatus = "登录成功"; self.loginURL = nil
+                    await self.refresh(tab: .workbuddy, key: key)
+                } else if c == 200, let st = o["status"] as? String, !st.isEmpty {
+                    self.loginStatus = st
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func startXHXLogin(tab: GatewayTab, key: String) async {
+        loginStatus = "正在发起浏览器授权…"
+        let (code, obj) = await postJSON(Gateway.xhxBase + "/panel/api/login/device/start", key: key, body: [:])
+        guard code == 200, let url = obj["url"] as? String, let id = obj["id"] as? String else {
+            loginStatus = "发起失败：" + ((obj["error"] as? String) ?? "HTTP \(code)"); return
+        }
+        loginURL = url
+        loginStatus = "请在浏览器完成授权…"
+        loginTimer?.invalidate()
+        var tries = 0
+        loginTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+            guard let self else { return }
+            tries += 1
+            if tries > 90 { t.invalidate(); self.loginStatus = "授权超时"; return }
+            Task {
+                let (c, o) = await self.getJSONAsync(Gateway.xhxBase + "/panel/api/login/device/poll?id=" + (id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? id), key: key)
+                if c == 200, (o["done"] as? Bool) == true {
+                    t.invalidate(); self.loginStatus = "授权成功"; self.loginURL = nil
+                    await self.refresh(tab: .xhx, key: key)
+                } else if c == 200, let st = o["status"] as? String, !st.isEmpty {
+                    self.loginStatus = st
+                }
+            }
+        }
+    }
+
+    private func getJSONAsync(_ urlString: String, key: String) async -> (Int, [String: Any]) {
+        guard let url = URL(string: urlString) else { return (0, [:]) }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        if !key.isEmpty { req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        do {
+            let (data, resp) = try await session.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            return (code, obj)
+        } catch { return (0, ["error": error.localizedDescription]) }
     }
 
     @MainActor
