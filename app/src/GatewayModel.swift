@@ -24,8 +24,9 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     @Published var keepAlive: Bool
     @Published var dialog: JSDialog?
     @Published var captchaTask: CaptchaTask?
+    @Published var webMode = false
 
-    var webView: WKWebView!
+    lazy var webView: WKWebView = makeWebView()
 
     private var docsDir = ""
     private var configPath = ""
@@ -51,7 +52,6 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         keepAlive = d.object(forKey: Gateway.keepAlivePref) == nil ? true : d.bool(forKey: Gateway.keepAlivePref)
         super.init()
         prepareStorage()
-        webView = makeWebView()
         AudioKeepAlive.shared.onStateChange = { [weak self] _, message in
             guard let self, !message.isEmpty else { return }
             DispatchQueue.main.async {
@@ -176,7 +176,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         failed = false
         refreshStatus()
         preloadOtherIfReady()
-        if panelLoaded {
+        if webMode, panelLoaded {
             webView.evaluateJavaScript("window.__rbReloadTab && window.__rbReloadTab('xhx')", completionHandler: nil)
         }
         startCaptchaWatcher()
@@ -184,7 +184,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 
     /// 两个网关都就绪后，让面板壳预加载另一个 iframe：切换标签零等待、零闪屏。
     private func preloadOtherIfReady() {
-        guard wbReady && xhxReady, panelLoaded else { return }
+        guard webMode, wbReady && xhxReady, panelLoaded else { return }
         webView.evaluateJavaScript("window.__rbPreload && window.__rbPreload()", completionHandler: nil)
     }
 
@@ -247,7 +247,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 
     /// 单 WebView 加载统一面板壳（两个子面板作为同页 iframe，标签切换走 JS 不重载）。
     private func loadPanelIfNeeded() {
-        guard !panelLoaded, wbReady, let url = panelURL() else { return }
+        guard webMode, !panelLoaded, wbReady, let url = panelURL() else { return }
         panelLoaded = true
         navRetry = 0
         webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
@@ -258,7 +258,13 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         loadPanelIfNeeded()
     }
 
+    func setWebMode(_ on: Bool) {
+        webMode = on
+        if on { loadPanelIfNeeded() }
+    }
+
     func onTabChange(_ tab: GatewayTab) {
+        guard webMode else { return }
         if wbReady {
             if !panelLoaded {
                 loadPanelIfNeeded()
@@ -271,6 +277,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     }
 
     func onReload() {
+        guard webMode else { return }
         if !(wbReady && xhxReady) {
             startPolling()
             return
