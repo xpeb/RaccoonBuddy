@@ -25,19 +25,16 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     @Published var dialog: JSDialog?
     @Published var captchaTask: CaptchaTask?
 
-    var wbWebView: WKWebView!
-    var xhxWebView: WKWebView!
+    var webView: WKWebView!
 
     private var docsDir = ""
     private var configPath = ""
     private var apiKeyCache: String?
-    private var wbLoaded = false
-    private var xhxLoaded = false
+    private var panelLoaded = false
     private var polling = false
     private var failed = false
     private var pollCount = 0
-    private var wbRetry = 0
-    private var xhxRetry = 0
+    private var navRetry = 0
     private var captchaTimer: Timer?
     private var captchaChecking = false
     private var keepAliveStarted = false
@@ -54,10 +51,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         keepAlive = d.object(forKey: Gateway.keepAlivePref) == nil ? true : d.bool(forKey: Gateway.keepAlivePref)
         super.init()
         prepareStorage()
-        wbWebView = makeWebView()
-        xhxWebView = makeWebView()
-        NotificationCenter.default.addObserver(self, selector: #selector(onMemoryWarning),
-                                               name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        webView = makeWebView()
         AudioKeepAlive.shared.onStateChange = { [weak self] _, message in
             guard let self, !message.isEmpty else { return }
             DispatchQueue.main.async {
@@ -78,9 +72,10 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         cfg.processPool = Self.processPool
         cfg.dataDetectorTypes = []
         let wv = WKWebView(frame: .zero, configuration: cfg)
-        wv.isOpaque = true
-        wv.backgroundColor = Gateway.panelBackgroundUIColor
-        wv.scrollView.backgroundColor = Gateway.panelBackgroundUIColor
+        wv.isOpaque = false
+        wv.backgroundColor = .clear
+        wv.scrollView.backgroundColor = .clear
+        wv.scrollView.isOpaque = false
         wv.navigationDelegate = self
         wv.uiDelegate = self
         wv.allowsLinkPreview = false
@@ -172,7 +167,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         apiKeyCache = nil
         failed = false
         refreshStatus()
-        if selectedTab == .workbuddy && !wbLoaded { loadTab(.workbuddy) }
+        loadPanelIfNeeded()
         preloadOtherIfReady()
     }
 
@@ -180,16 +175,17 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         xhxReady = true
         failed = false
         refreshStatus()
-        if selectedTab == .xhx && !xhxLoaded { loadTab(.xhx) }
         preloadOtherIfReady()
+        if panelLoaded {
+            webView.evaluateJavaScript("window.__rbReloadTab && window.__rbReloadTab('xhx')", completionHandler: nil)
+        }
         startCaptchaWatcher()
     }
 
-    /// 两个网关都就绪后，预加载非当前标签页：切换标签零等待、零闪屏。
+    /// 两个网关都就绪后，让面板壳预加载另一个 iframe：切换标签零等待、零闪屏。
     private func preloadOtherIfReady() {
-        guard wbReady && xhxReady else { return }
-        if selectedTab == .workbuddy && !xhxLoaded { loadTab(.xhx) }
-        if selectedTab == .xhx && !wbLoaded { loadTab(.workbuddy) }
+        guard wbReady && xhxReady, panelLoaded else { return }
+        webView.evaluateJavaScript("window.__rbPreload && window.__rbPreload()", completionHandler: nil)
     }
 
     private func completePollCycle() {
@@ -211,8 +207,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private func onPollTimeout() {
         failed = true
         refreshStatus()
-        if wbReady && !wbLoaded { loadTab(.workbuddy) }
-        if xhxReady && !xhxLoaded { loadTab(.xhx) }
+        loadPanelIfNeeded()
     }
 
     private func refreshStatus() {
@@ -238,11 +233,11 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 
     // MARK: - Tabs
 
-    private func tabURL(_ tab: GatewayTab) -> URL? {
+    private func panelURL() -> URL? {
         var comps = URLComponents(string: Gateway.workbuddyBase + "/panel/")
         var items = [
             URLQueryItem(name: "embed", value: "1"),
-            URLQueryItem(name: "tab", value: tab.tabParam),
+            URLQueryItem(name: "tab", value: selectedTab.tabParam),
         ]
         let k = apiKey()
         if !k.isEmpty { items.append(URLQueryItem(name: "key", value: k)) }
@@ -250,38 +245,29 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         return comps?.url
     }
 
-    private func loadTab(_ tab: GatewayTab) {
-        let ready = tab == .workbuddy ? wbReady : xhxReady
-        let wv: WKWebView = tab == .workbuddy ? wbWebView! : xhxWebView!
-        guard ready, let url = tabURL(tab) else { return }
-        wv.stopLoading()
-        if tab == .workbuddy { wbRetry = 0; wbLoaded = true } else { xhxRetry = 0; xhxLoaded = true }
-        wv.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
+    /// 单 WebView 加载统一面板壳（两个子面板作为同页 iframe，标签切换走 JS 不重载）。
+    private func loadPanelIfNeeded() {
+        guard !panelLoaded, wbReady, let url = panelURL() else { return }
+        panelLoaded = true
+        navRetry = 0
+        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
+    }
+
+    private func reloadPanel() {
+        panelLoaded = false
+        loadPanelIfNeeded()
     }
 
     func onTabChange(_ tab: GatewayTab) {
-        let ready = tab == .workbuddy ? wbReady : xhxReady
-        let loaded = tab == .workbuddy ? wbLoaded : xhxLoaded
-        if ready {
-            if !loaded { loadTab(tab) }
+        if wbReady {
+            if !panelLoaded {
+                loadPanelIfNeeded()
+            } else {
+                webView.evaluateJavaScript("window.__rbShowTab && window.__rbShowTab('" + tab.tabParam + "')", completionHandler: nil)
+            }
         } else {
             startPolling()
         }
-    }
-
-    /// 仅在系统内存告警时卸载后台标签页；平时两个页面常驻，切换零重载零闪屏。
-    @objc private func onMemoryWarning() {
-        let other: GatewayTab = selectedTab == .workbuddy ? .xhx : .workbuddy
-        unloadTab(other)
-    }
-
-    private func unloadTab(_ tab: GatewayTab) {
-        let loaded = tab == .workbuddy ? wbLoaded : xhxLoaded
-        guard loaded else { return }
-        let wv: WKWebView = tab == .workbuddy ? wbWebView! : xhxWebView!
-        wv.stopLoading()
-        wv.loadHTMLString("", baseURL: nil)
-        if tab == .workbuddy { wbLoaded = false } else { xhxLoaded = false }
     }
 
     func onReload() {
@@ -289,14 +275,10 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
             startPolling()
             return
         }
-        let tab = selectedTab
-        let ready = tab == .workbuddy ? wbReady : xhxReady
-        guard ready else { startPolling(); return }
-        let wv: WKWebView = tab == .workbuddy ? wbWebView! : xhxWebView!
-        if let u = wv.url, Gateway.isLoopback(u.host) {
-            wv.reload()
+        if let u = webView.url, Gateway.isLoopback(u.host), panelLoaded {
+            webView.reload()
         } else {
-            loadTab(tab)
+            reloadPanel()
         }
     }
 
@@ -400,21 +382,17 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     // MARK: - WKNavigationDelegate
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if webView === wbWebView { wbRetry = 0 } else if webView === xhxWebView { xhxRetry = 0 }
+        navRetry = 0
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        let isWB = webView === wbWebView
-        let tab: GatewayTab = isWB ? .workbuddy : .xhx
-        let ready = isWB ? wbReady : xhxReady
         let ns = error as NSError
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
-        guard ready else { return }
-        let retries = isWB ? wbRetry : xhxRetry
-        if retries >= 6 { return }
-        if isWB { wbRetry += 1 } else { xhxRetry += 1 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + 0.3 * Double(retries + 1)) { [weak self] in
-            self?.loadTab(tab)
+        guard wbReady else { return }
+        if navRetry >= 6 { return }
+        navRetry += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + 0.3 * Double(navRetry)) { [weak self] in
+            self?.reloadPanel()
         }
     }
 

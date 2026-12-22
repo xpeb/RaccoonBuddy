@@ -19,9 +19,6 @@ swift_optimize: true
 info:
   UIApplicationSceneManifest:
     UIApplicationSupportsMultipleScenes: false
-  UILaunchScreen:
-    UIColorName: LaunchBG
-    UIImageName: LaunchLogo
   CFBundleIcons:
     CFBundlePrimaryIcon:
       CFBundleIconName: AppIcon

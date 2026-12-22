@@ -34,19 +34,23 @@ const panelShellHTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RaccoonBuddy 统一网关</title>
 <style>
+  :root { --bg: #0c0e14; --bar: #14171f; --line: #262c3a; --ink: #e8ebf2; --btn: #1a1e28; --btn-ink: #a8b0c2; --muted: #94a3b8; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f5f8; --bar: #ffffff; --line: #e2e5ec; --ink: #14171f; --btn: #f8f9fb; --btn-ink: #545c6e; --muted: #8b93a5; }
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #0c0e14; color: #e8ebf2;
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   body { display: flex; flex-direction: column; }
   #bar { height: 46px; flex: 0 0 46px; display: flex; align-items: center; gap: 8px;
-    padding: 0 12px; background: #14171f; border-bottom: 1px solid #262c3a; }
+    padding: 0 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
   #bar .brand { font-weight: 600; font-size: 14px; margin-right: auto; white-space: nowrap; }
-  #bar button { appearance: none; border: 1px solid #262c3a; background: #1a1e28; color: #a8b0c2;
+  #bar button { appearance: none; border: 1px solid var(--line); background: var(--btn); color: var(--btn-ink);
     border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
   #bar button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
-  #bar .hint { font-size: 11px; color: #94a3b8; white-space: nowrap; }
+  #bar .hint { font-size: 11px; color: var(--muted); white-space: nowrap; }
   main { flex: 1 1 auto; min-height: 0; position: relative; }
-  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0c0e14;
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg);
     display: none; }
   iframe.on { display: block; }
   html.embed #bar { display: none; }
@@ -116,6 +120,14 @@ const panelShellHTML = `<!DOCTYPE html>
   for (var i = 0; i < buttons.length; i++) {
     buttons[i].addEventListener('click', function () { show(this.getAttribute('data-tab')); });
   }
+  // 宿主 App（单 WebView）通过 JS 切换标签，不重载页面。
+  window.__rbShowTab = show;
+  window.__rbPreload = function () { ensureFrame('wb'); ensureFrame('xhx'); };
+  window.__rbReloadTab = function (name) {
+    var f = name === 'xhx' ? xhxFrame : wbFrame;
+    f.dataset.loaded = '';
+    if (f.classList.contains('on')) ensureFrame(name);
+  };
   show(tab);
 })();
 </script>
