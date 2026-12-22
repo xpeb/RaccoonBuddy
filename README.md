@@ -16,5 +16,5 @@ iOS 应用 + 内嵌 Go 网关源码。
 
 ## 构建依赖
 
-- iPhoneOS26.5 SDK（`~/.ios-sdk/iPhoneOS26.5.sdk`）、Swift 6.4 工具链、clang/lld、Go 1.27+
+- Xcode 27 / iOS 27 SDK、Swift 6.4 工具链、Go 1.27+
 - 构建：`sh build-all.sh` → `app/build/RaccoonBuddy.ipa`（ad-hoc 签名，需自行重签安装）

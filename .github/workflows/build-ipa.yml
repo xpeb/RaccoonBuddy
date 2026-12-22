@@ -10,9 +10,19 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select Xcode 27
+        run: |
+          XC=$(ls -d /Applications/Xcode_27*.app | head -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          SDK_VER=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $SDK_VER"
+          case "$SDK_VER" in 27.*) ;; *) echo "Expected iOS 27 SDK, got $SDK_VER"; exit 1;; esac
 
       - uses: actions/setup-go@v5
         with:
@@ -32,7 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          TAG="v1.0.${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" app/build/RaccoonBuddy.ipa \
             --title "RaccoonBuddy $TAG" \
             --notes "Automated IPA build from ${GITHUB_SHA}" \

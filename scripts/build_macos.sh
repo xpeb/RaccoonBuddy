@@ -15,7 +15,7 @@ mkdir -p app/lib app/build
 echo "==> Go iOS c-archive"
 (
   cd repo
-  CC="$CLANG -target arm64-apple-ios17.0 -isysroot $SDK" \
+  CC="$CLANG -target arm64-apple-ios27.0 -isysroot $SDK" \
   GOOS=ios GOARCH=arm64 CGO_ENABLED=1 \
   go build -tags iosgw -buildmode=c-archive \
     -ldflags="-s -w -X main.appVersion=$APP_VERSION" \
@@ -27,20 +27,16 @@ rm -rf app/assets_out
 mkdir -p app/assets_out
 xcrun actool app/Assets.xcassets \
   --compile app/assets_out --platform iphoneos \
-  --minimum-deployment-target 17.0 --app-icon AppIcon \
+  --minimum-deployment-target 27.0 --app-icon AppIcon \
   --output-partial-info-plist /tmp/raccoon_icon_partial.plist >/dev/null
 
 echo "==> Swift app"
 APP="app/build/Payload/RaccoonBuddy.app"
 rm -rf app/build
 mkdir -p "$APP"
-"$SWIFTC" -target arm64-apple-ios17.0 -sdk "$SDK" -O \
+"$SWIFTC" -target arm64-apple-ios27.0 -sdk "$SDK" -O \
   -module-name RaccoonBuddy \
-  app/src/main.swift \
-  app/src/Support.swift \
-  app/src/GatewayViewController.swift \
-  app/src/CaptchaViewController.swift \
-  app/src/AudioKeepAlive.swift \
+  app/src/*.swift \
   -L app/lib -lwb2api \
   -framework UIKit -framework Foundation -framework WebKit \
   -framework AVFoundation \

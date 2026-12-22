@@ -5,9 +5,9 @@ name: RaccoonBuddy
 display_name: RaccoonBuddy
 bundle_id: com.minis.raccoonbuddy
 version: "1.0"
-build: "24"
-min_ios: "17.0"
-sdk: /root/.ios-sdk/iPhoneOS26.5.sdk
+build: "1"
+min_ios: "27.0"
+sdk: /root/.ios-sdk/iPhoneOS27.0.sdk
 language: swift
 sources: [src/*.swift]
 frameworks: [UIKit, Foundation, WebKit, AVFoundation]

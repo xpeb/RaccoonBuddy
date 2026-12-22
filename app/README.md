@@ -1,6 +1,6 @@
 # RaccoonBuddy · iOS 本地 AI 网关
 
-Swift + WKWebView 的 iOS 应用：同一进程内嵌统一网关（WorkBuddy + Raccoon），WKWebView 展示统一面板/子面板，循环近静音音频让 App 后台保活。主题色深蓝 `#003366`。
+SwiftUI + WKWebView 的 iOS 应用（纯 Swift，Xcode 27 / iOS 27 SDK）：同一进程内嵌统一网关（WorkBuddy + Raccoon），WKWebView 展示统一面板/子面板，循环近静音音频让 App 后台保活。主题色深蓝 `#003366`。
 
 | 标签页 | 服务 | 统一端口 | 面板 |
 |---|---|---|---|
@@ -15,8 +15,12 @@ Swift + WKWebView 的 iOS 应用：同一进程内嵌统一网关（WorkBuddy + 
 
 ## 源码结构
 
-- `src/main.swift`：AppDelegate / SceneDelegate、`WbStart` 声明
-- `src/Support.swift`：端口/地址常量、主题色
+- `src/RaccoonBuddyApp.swift`：SwiftUI `@main` App 入口
+- `src/Support.swift`：端口/地址常量、主题色、`WbStart` 声明
+- `src/GatewayModel.swift`：网关启动/探测、WebView 管理、验证码桥与 JS 弹窗
+- `src/ContentView.swift`：SwiftUI 顶栏与双 WebView 容器
+- `src/CaptchaView.swift`：SwiftUI 安全验证页
+- `src/WebView.swift`：`WKWebView` 的 SwiftUI 封装
 - `src/GatewayViewController.swift`：顶栏（状态 + 手动刷新 + 标签切换 + 音频保活开关）、两个常驻 WKWebView（切标签不重载）、网关就绪探测、JS 弹窗代理、日志诊断、Raccoon验证码轮询
 - `src/CaptchaViewController.swift`：Raccoon签到滑块验证（WKWebView 打开官方工作台 + 注入验证码脚本）
 - `src/AudioKeepAlive.swift`：AVAudioSession `.playback + mixWithOthers` 循环 -63 dB 音频保活
@@ -90,3 +94,9 @@ sh /var/minis/workspace/build-all.sh   # Go ios c-archive → Assets.car → Swi
 - 补齐 `tools/profile.py`（`mk.py` p12 签名路径依赖，之前缺失）。
 - SDK 路径从缺失的 iPhoneOS27.1 更新为 iPhoneOS26.5；精简未使用的 Security/CoreGraphics/AudioToolbox framework 配置。
 - 统一版本号与构建脚本，移除无效/过期配置。
+
+## 版本 1.0（build 1）：SwiftUI 重写
+
+- App 全部改用纯 Swift + SwiftUI：`@main App`、`ContentView`、`GatewayModel`、`CaptchaView`、`WebView`（UIViewRepresentable）。
+- 构建工具链固定 Xcode 27 + iOS 27 SDK，部署目标 iOS 27.0。
+- 版本号 1.0、构建号 1。
