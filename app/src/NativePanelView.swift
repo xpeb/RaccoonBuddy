@@ -65,6 +65,10 @@ struct NativePanelView: View {
         .onChange(of: section) { _, sec in
             if sec != 0 { dash.loadSection(sec, tab: model.selectedTab, key: model.apiKey()) }
         }
+        .onChange(of: model.refreshTick) { _, _ in
+            Task { await dash.refresh(tab: model.selectedTab, key: model.apiKey()) }
+            if section != 0 { dash.loadSection(section, tab: model.selectedTab, key: model.apiKey()) }
+        }
         .confirmationDialog(confirm?.title ?? "", isPresented: Binding(
             get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
             Button(c.confirmTitle, role: .destructive) {
