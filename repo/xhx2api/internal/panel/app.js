@@ -1,5 +1,5 @@
 'use strict';
-/* 小浣熊网关控制台前端（工程惯例与 workbuddy2api 面板严格对齐）
+/* Raccoon 网关控制台前端（工程惯例与 workbuddy2api 面板严格对齐）
  *
  * - 纯原生 JS（无框架、无构建），与二进制一起 go:embed；所有网络请求都经 api()。
  * - 顶层函数/变量风格（非 IIFE）：mobile.js 直接复用 $ / esc 等全局。
@@ -2464,7 +2464,7 @@ if ($('btn-auto-auth')) $('btn-auto-auth').onclick = async e => {
     toast('自动过滑块未成功，已切到内嵌浏览器手动完成', 'warn');
     stopDeviceTimer();
     deviceState.timer = setInterval(() => pollDevice(r.id), 2000);
-    await openBrowser({ kind: 'url', url: r.url, title: '浏览器授权 · 商汤小浣熊' });
+    await openBrowser({ kind: 'url', url: r.url, title: '浏览器授权 · Raccoon' });
   } catch (err) {
     showStatus(err.message || '自动授权失败');
     if (!/密钥无效/.test(err.message || '')) toast(err.message || '自动授权失败', 'err');
@@ -2484,7 +2484,7 @@ if ($('btn-device-start')) $('btn-device-start').onclick = async () => {
     deviceState.url = r.url;
     if (status) status.textContent = '已在内嵌浏览器打开授权页，登录并确认授权后自动入池…';
     deviceState.timer = setInterval(() => pollDevice(r.id), 2000);
-    await openBrowser({ kind: 'url', url: r.url, title: '浏览器授权 · 商汤小浣熊' });
+    await openBrowser({ kind: 'url', url: r.url, title: '浏览器授权 · Raccoon' });
   } catch (e) {
     if (status) status.textContent = e.message;
   }

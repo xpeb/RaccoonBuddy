@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-// iOS 版统一网关固定监听 127.0.0.1:7890（WorkBuddy 在根路径，小浣熊挂在 /xhx/）。
+// iOS 版统一网关固定监听 127.0.0.1:7890（WorkBuddy 在根路径，Raccoon挂在 /xhx/）。
 const iosMainListen = "127.0.0.1:7890"
 
 // platformAfterConfigLoad 在 iOS 上把统一网关监听地址强制改为 7890，

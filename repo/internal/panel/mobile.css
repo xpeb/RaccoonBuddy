@@ -124,9 +124,15 @@
 
   /* 账号卡：① 标题/ID + 状态 ② 积分细条+积分+成功失败+在途 ③ 用量标签+最近成功 ④ 按钮 */
   #accBody tr > .who { grid-column: 1 / 9; }
-  #accBody tr > td:nth-child(3) { grid-column: 9 / 13; flex-direction: column; align-items: flex-end; gap: 1px; }
-  #accBody tr > td:nth-child(3)::before { content: none; }
-  #accBody tr > td:nth-child(3) .hint { font-size: 9.5px; margin-top: 0; text-align: right; }
+  /* 状态列用 display:contents 拆开：tag 留在右上角，限流/冷却提示独占整行，
+     避免 .rate-limits 的桌面 min-width:210px 在窄列里溢出被裁切。 */
+  #accBody tr > td:nth-child(3) { display: contents; }
+  #accBody tr > td:nth-child(3) > .tag { grid-column: 9 / 13; justify-self: end; align-self: center; }
+  #accBody tr > td:nth-child(3) > .hint { grid-column: 9 / 13; justify-self: end; font-size: 9.5px; margin-top: 0; text-align: right; }
+  #accBody tr > td:nth-child(3) > .rate-limits { grid-column: 1 / -1; min-width: 0; width: 100%; margin-top: 0; }
+  .rate-limits { min-width: 0; max-width: 100%; }
+  .rate-limit { min-width: 0; max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .rate-limit b, .rate-limit span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
   #accBody tr > .cred { grid-column: 1 / 7; gap: 5px; }
   #accBody tr > .cred .n { font-size: 10.5px; }
   #accBody tr > td:nth-child(5) { grid-column: 7 / 10; }

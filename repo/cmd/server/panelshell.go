@@ -7,7 +7,7 @@ import (
 
 // panelShellHandler 统一面板壳：/panel/ 提供标签页切换，内嵌两个子网关面板。
 //
-//	/panel/                 普通访问：顶栏切换 WorkBuddy / 小浣熊
+//	/panel/                 普通访问：顶栏切换 WorkBuddy / Raccoon
 //	/panel/?tab=xhx          默认选中某个标签
 //	/panel/?tab=wb&embed=1   嵌入模式（隐藏顶栏，只显示指定子面板，供 App 原生标签页使用）
 //	/panel/?key=xxx          把 api_key 写入同源 localStorage（两个面板共用）
@@ -35,18 +35,18 @@ const panelShellHTML = `<!DOCTYPE html>
 <title>RaccoonBuddy 统一网关</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #0b1220; color: #e5e7eb;
+  html, body { margin: 0; height: 100%; background: #0c0e14; color: #e8ebf2;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   body { display: flex; flex-direction: column; }
   #bar { height: 46px; flex: 0 0 46px; display: flex; align-items: center; gap: 8px;
-    padding: 0 12px; background: #111827; border-bottom: 1px solid #1f2937; }
+    padding: 0 12px; background: #14171f; border-bottom: 1px solid #262c3a; }
   #bar .brand { font-weight: 600; font-size: 14px; margin-right: auto; white-space: nowrap; }
-  #bar button { appearance: none; border: 1px solid #374151; background: #1f2937; color: #cbd5e1;
+  #bar button { appearance: none; border: 1px solid #262c3a; background: #1a1e28; color: #a8b0c2;
     border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
   #bar button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
   #bar .hint { font-size: 11px; color: #94a3b8; white-space: nowrap; }
   main { flex: 1 1 auto; min-height: 0; position: relative; }
-  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0b1220;
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0c0e14;
     display: none; }
   iframe.on { display: block; }
   html.embed #bar { display: none; }
@@ -58,12 +58,12 @@ const panelShellHTML = `<!DOCTYPE html>
 <header id="bar">
   <span class="brand">RaccoonBuddy 统一网关</span>
   <button type="button" data-tab="wb" class="on">WorkBuddy</button>
-  <button type="button" data-tab="xhx">小浣熊</button>
+  <button type="button" data-tab="xhx">Raccoon</button>
   <span class="hint">API: /v1</span>
 </header>
 <main>
   <iframe id="f-wb" title="WorkBuddy"></iframe>
-  <iframe id="f-xhx" title="小浣熊"></iframe>
+  <iframe id="f-xhx" title="Raccoon"></iframe>
 </main>
 <script>
 (function () {

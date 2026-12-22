@@ -29,7 +29,7 @@ func ManualCaptchaScript() string {
 }
 
 // mountHandler 非空时 Run 不监听独立端口，而是把 HTTP handler 交给宿主挂载
-// （RaccoonBuddy 将小浣熊网关挂到统一网关的 /xhx/ 前缀下，共用 7890 端口）。
+// （RaccoonBuddy 将Raccoon网关挂到统一网关的 /xhx/ 前缀下，共用 7890 端口）。
 var mountHandler func(http.Handler)
 
 // SetMountHandler 注册宿主挂载回调；必须在 Run 之前调用。

@@ -492,7 +492,7 @@ func defaults() *Config {
 	c.Server.ReadTimeout = "300s"
 	c.Server.RefreshSkewSeconds = 21600
 	c.Server.PrefillHeartbeatSeconds = 15
-	c.Panel.Title = "小浣熊网关"
+	c.Panel.Title = "Raccoon 网关"
 	c.Login.Enabled = true
 	c.Login.AppName = "办公小浣熊客户端"
 	c.ShutdownTimeoutSeconds = 10

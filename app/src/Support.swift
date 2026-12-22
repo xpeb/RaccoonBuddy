@@ -2,10 +2,10 @@ import UIKit
 
 /// 两个内嵌网关的常量与地址判断。
 enum Gateway {
-    /// 深蓝主题色 #003366。
-    static let accent = UIColor(red: 0, green: 51.0 / 255.0, blue: 102.0 / 255.0, alpha: 1)
+    /// 统一品牌蓝 #2563EB（与 RaccoonBuddy 图标、统一面板一致）。
+    static let accent = UIColor(red: 37.0 / 255.0, green: 99.0 / 255.0, blue: 235.0 / 255.0, alpha: 1)
 
-    /// 统一网关端口：WorkBuddy 在根路径，小浣熊挂在 /xhx/ 前缀下。
+    /// 统一网关端口：WorkBuddy 在根路径，Raccoon挂在 /xhx/ 前缀下。
     static let gatewayPort: Int32 = 7890
     static let workbuddyPort: Int32 = gatewayPort
     static let xhxPort: Int32 = gatewayPort

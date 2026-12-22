@@ -1,8 +1,8 @@
-/* 小浣熊网关控制台样式 —— 设计系统与 workbuddy2api 面板严格对齐
+/* Raccoon 网关控制台样式 —— 设计系统与 WorkBuddy 面板严格对齐
  *
- * 结构：冷石墨仪表盘基调（明暗两套独立色板）+ 单一暖橙强调 + 等宽数字。
+ * 结构：冷石墨仪表盘基调（明暗两套独立色板）+ 统一 RaccoonBuddy 蓝强调 + 等宽数字。
  * 令牌同名、组件同形（.shell/.nav/.topbar/.view/.box/.acc/.stats/.kpis/.acc-tools/
- * .fbar/.vtabs/.veil/.dlg/.tst），仅品牌色保留小浣熊暖橙并核过对比度。
+ * .fbar/.vtabs/.veil/.dlg/.tst），配色与 WorkBuddy 面板完全一致。
  *
  * 改样式前先读：
  *   1. 注释里绝不能出现「星号紧跟斜杠」的字符组合，那会提前闭合注释、让整块规则被
@@ -18,11 +18,11 @@
   --line: #262c3a; --line-soft: #1e232e;
   /* --ink-3 承载表头 / .k 标签 / 时间戳 / hint，都是小字，必须过 AA 4.5:1 */
   --ink: #e8ebf2; --ink-2: #a8b0c2; --ink-3: #7c8599;
-  /* 品牌强调色：深色下 #ff8a4c 在 surface 上 7.67:1；实心按钮配白字用 --accent-solid
-     #c2410c（5.18:1）——accent 本身白字不达标，两者分工不同不可合并。 */
-  --accent: #ff8a4c;
-  --accent-solid: #c2410c;
-  --accent-ink: #ffffff; --accent-soft: rgba(255,138,76,.13);
+  /* 统一 RaccoonBuddy 蓝：深色下 #60a5fa 作文字/线条强调，实心按钮用 --accent-solid
+     #2563eb 配白字，两者分工不同不可合并。 */
+  --accent: #60a5fa;
+  --accent-solid: #2563eb;
+  --accent-ink: #ffffff; --accent-soft: rgba(96,165,250,.15);
   --ok: #3ddc97; --ok-soft: rgba(61,220,151,.12);
   --warn: #f5b544; --warn-soft: rgba(245,181,68,.12);
   --bad: #f0655f; --bad-soft: rgba(240,101,95,.12);
@@ -34,10 +34,10 @@
   --bg: #f4f5f8; --surface: #ffffff; --surface-2: #f8f9fb; --raise: #ffffff;
   --line: #e2e5ec; --line-soft: #eceef3;
   --ink: #14171f; --ink-2: #545c6e; --ink-3: #666E7F;
-  /* 浅色暖橙 #bd4707 白底 5.16:1（实心按钮白字同值）；ok/warn/bad 同样过 AA */
-  --accent: #bd4707;
-  --accent-solid: #bd4707;
-  --accent-ink: #ffffff; --accent-soft: rgba(189,71,7,.09);
+  /* 浅色统一蓝 #2563eb 白底对比度达标（实心按钮白字同值）；ok/warn/bad 同样过 AA */
+  --accent: #2563eb;
+  --accent-solid: #2563eb;
+  --accent-ink: #ffffff; --accent-soft: rgba(37,99,235,.10);
   --ok: #0a7a4c; --ok-soft: rgba(10,122,76,.1);
   --warn: #b47611; --warn-soft: rgba(180,118,17,.11);
   --bad: #cf3b34; --bad-soft: rgba(207,59,52,.09);

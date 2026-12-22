@@ -82,10 +82,10 @@ func (c *captureWriter) copyTo(w http.ResponseWriter) {
 }
 
 // unifiedAPI 统一 /v1 入口：按模型前缀路由到两个子网关。
-//   - model 以 "xhx/" 开头 → 去掉前缀交给小浣熊网关
+//   - model 以 "xhx/" 开头 → 去掉前缀交给Raccoon网关
 //   - 其余（含 WorkBuddy 原生模型名）→ WorkBuddy 网关
 //   - 也可用请求头 X-Backend: wb|xhx 或查询参数 ?backend=xhx 强制指定
-//   - GET /v1/models 聚合两边模型：WorkBuddy 保持原名，小浣熊统一加 "xhx/" 前缀
+//   - GET /v1/models 聚合两边模型：WorkBuddy 保持原名，Raccoon统一加 "xhx/" 前缀
 type unifiedAPI struct {
 	wb  http.Handler
 	xhx func() http.Handler
@@ -149,7 +149,7 @@ func (u *unifiedAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// WorkBuddy：GET /v1/images/<id> 先试 WorkBuddy，404 再试小浣熊。
+	// WorkBuddy：GET /v1/images/<id> 先试 WorkBuddy，404 再试Raccoon。
 	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/images/") {
 		cap := newCaptureWriter()
 		u.wb.ServeHTTP(cap, r)
@@ -309,10 +309,10 @@ func writeJSONError(w http.ResponseWriter, status int, msg string) {
 //	/panel/     统一面板（标签页内嵌 /wb/panel/ 与 /xhx/panel/）
 //	/v1/…       统一 API（按模型前缀路由，/v1/models 聚合）
 //	/wb/…       WorkBuddy 子网关（面板、API、healthz）
-//	/xhx/…      小浣熊子网关（面板、API、healthz）
+//	/xhx/…      Raccoon子网关（面板、API、healthz）
 //	/xhx/captcha/… App 验证码桥（主网关处理）
 //	/healthz    WorkBuddy 健康检查（统一探针）
-//	/auth/callback 小浣熊浏览器授权回调（根路径，上游只认 /auth/callback）
+//	/auth/callback Raccoon浏览器授权回调（根路径，上游只认 /auth/callback）
 //	其余路径仍交给 WorkBuddy
 func unifiedRouter(wb http.Handler, apiKey string) http.Handler {
 	api := &unifiedAPI{wb: wb, xhx: xhxHandler}
@@ -331,7 +331,7 @@ func unifiedRouter(wb http.Handler, apiKey string) http.Handler {
 		case p == "/panel" || strings.HasPrefix(p, "/panel/"):
 			shell.ServeHTTP(w, r)
 		case p == "/auth/callback":
-			// 小浣熊浏览器授权回调必须落在根路径 /auth/callback（上游只认这个形状）。
+			// Raccoon浏览器授权回调必须落在根路径 /auth/callback（上游只认这个形状）。
 			if h := xhxHandler(); h != nil {
 				h.ServeHTTP(&prefixWriter{ResponseWriter: w, prefix: xhxBasePath}, r)
 			} else {

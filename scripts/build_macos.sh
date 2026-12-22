@@ -8,7 +8,7 @@ cd "$ROOT"
 SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
 CLANG="$(xcrun --sdk iphoneos --find clang)"
 SWIFTC="$(xcrun --sdk iphoneos --find swiftc)"
-APP_VERSION="${APP_VERSION:-2026.12.22.0400}"
+APP_VERSION="${APP_VERSION:-1.29.0}"
 
 mkdir -p app/lib app/build
 

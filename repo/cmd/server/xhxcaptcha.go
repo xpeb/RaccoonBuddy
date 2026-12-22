@@ -17,7 +17,7 @@ import (
 
 // App 辅助过验证码（iOS 无法运行 Chrome/Chromium）：
 //
-// 小浣熊「每日 300 积分」领取需要过阿里云验证码 2.0 滑块；默认实现要拉起无头
+// Raccoon「每日 300 积分」领取需要过阿里云验证码 2.0 滑块；默认实现要拉起无头
 // Chrome。iOS 沙盒里没有进程，这里把铸造验证码的工作交给 App 的 WKWebView：
 //
 //   1. 调度器调用注册的 appCaptchaMint → 挂起一个 pending 请求；

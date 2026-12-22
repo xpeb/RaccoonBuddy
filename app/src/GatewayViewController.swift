@@ -14,7 +14,7 @@ final class GatewayViewController: UIViewController, WKNavigationDelegate, WKUID
     private let progress = UIProgressView(progressViewStyle: .bar)
     private let statusLabel = UILabel()
     private let statusDot = UIView()
-    private let tabControl = UISegmentedControl(items: ["WorkBuddy", "小浣熊"])
+    private let tabControl = UISegmentedControl(items: ["WorkBuddy", "Raccoon"])
     private let keepSwitch = UISwitch()
     private let reloadButton = UIButton(type: .system)
     private var progressObs: [NSKeyValueObservation] = []
@@ -239,7 +239,7 @@ final class GatewayViewController: UIViewController, WKNavigationDelegate, WKUID
     }
 
     private func injectAPIKey() {
-        // WorkBuddy 面板存 localStorage['wb2api.key']，小浣熊面板存 localStorage['xhx_key']；
+        // WorkBuddy 面板存 localStorage['wb2api.key']，Raccoon 面板存 localStorage['xhx_key']；
         // 两个 WebView 各自注入，启动前自动填好，免去手输。
         let data = (try? JSONSerialization.data(withJSONObject: [apiKey()])) ?? Data("[\"\"]".utf8)
         var literal = String(data: data, encoding: .utf8) ?? "[\"\"]"
@@ -280,16 +280,16 @@ final class GatewayViewController: UIViewController, WKNavigationDelegate, WKUID
             if wbReady && xhxReady {
                 failed = false
             } else {
-                setStatus(wbReady ? "小浣熊未就绪（点此重试）" : "网关启动超时（点此重试）", color: .systemRed)
+                setStatus(wbReady ? "Raccoon 未就绪（点此重试）" : "网关启动超时（点此重试）", color: .systemRed)
                 return
             }
         }
         if wbReady && xhxReady {
             setStatus("统一网关运行中 · :\(Gateway.gatewayPort)", color: .systemGreen)
         } else if wbReady {
-            setStatus("WorkBuddy 就绪 · 小浣熊启动中…", color: .systemOrange)
+            setStatus("WorkBuddy 就绪 · Raccoon 启动中…", color: .systemOrange)
         } else if xhxReady {
-            setStatus("小浣熊就绪 · WorkBuddy 启动中…", color: .systemOrange)
+            setStatus("Raccoon 就绪 · WorkBuddy 启动中…", color: .systemOrange)
         } else {
             setStatus("网关启动中…", color: .systemOrange)
         }
@@ -334,7 +334,7 @@ final class GatewayViewController: UIViewController, WKNavigationDelegate, WKUID
         pollGateways()
     }
 
-    /// 统一网关（:7890）依次探测 WorkBuddy（/healthz）与小浣熊（/xhx/healthz），谁先就绪谁先可用。
+    /// 统一网关（:7890）依次探测 WorkBuddy（/healthz）与 Raccoon（/xhx/healthz），谁先就绪谁先可用。
     private func pollGateways() {
         pollCount += 1
         pollStep(workbuddy: true) { [weak self] in
@@ -447,7 +447,7 @@ final class GatewayViewController: UIViewController, WKNavigationDelegate, WKUID
         }
     }
 
-    // MARK: - 小浣熊安全验证（App 辅助过阿里云滑块）
+    // MARK: - Raccoon 安全验证（App 辅助过阿里云滑块）
 
     private func startCaptchaWatcher() {
         guard captchaTimer == nil, xhxReady else { return }
@@ -620,7 +620,7 @@ final class GatewayViewController: UIViewController, WKNavigationDelegate, WKUID
         if Gateway.isLoopback(url.host) {
             webView.load(URLRequest(url: url))
         } else if scheme == "http" || scheme == "https" {
-            // 小浣熊授权页等外链交给 Safari：授权完成会回调 127.0.0.1 本地网关，面板轮询自动入池。
+            // Raccoon 授权页等外链交给 Safari：授权完成会回调 127.0.0.1 本地网关，面板轮询自动入池。
             UIApplication.shared.open(url)
         }
         return nil

@@ -38,7 +38,7 @@ import (
 	"github.com/rsfree/xhx2api/internal/version"
 )
 
-// Run 启动小浣熊（商汤 Raccoon）多账号网关，阻塞直到 ctx 取消或监听失败。
+// Run 启动Raccoon（商汤 Raccoon）多账号网关，阻塞直到 ctx 取消或监听失败。
 func Run(ctx context.Context, cfgPath string) error {
 	cfg, err := Load(cfgPath)
 	if err != nil {

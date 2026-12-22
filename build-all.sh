@@ -6,7 +6,7 @@ SDK=/root/.ios-sdk/iPhoneOS27.1.sdk
 export GOPATH=/root/go GOCACHE=/root/.cache/go-build GOPROXY=https://goproxy.cn,direct GOFLAGS=-mod=mod
 cd "$ROOT/repo"
 CC="clang -target arm64-apple-ios17.0 -isysroot $SDK" GOOS=ios GOARCH=arm64 CGO_ENABLED=1 \
-  go build -tags iosgw -buildmode=c-archive -ldflags="-s -w -X main.appVersion=2026.12.22.0400" \
+  go build -tags iosgw -buildmode=c-archive -ldflags="-s -w -X main.appVersion=1.29.0" \
   -o "$ROOT/app/lib/libwb2api.a" ./cmd/server
 # 图标资源目录 → Assets.car（含浅色/深色外观，系统自动适配）
 cd "$ROOT/app"

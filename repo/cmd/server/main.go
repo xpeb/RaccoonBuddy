@@ -36,7 +36,7 @@ import (
 )
 
 // appVersion 网关版本（fork 版：面板 + 任务体系），透出到 /panel/api/overview。
-var appVersion = "1.29.0-panel"
+var appVersion = "1.29.0"
 
 // insecureKeyWarning 空 api_key = 完全不鉴权（httpauth.VerifyBearer 对空 key 恒放
 // 行），样例占位符 test_key = 人尽皆知的弱密钥；叠加非回环监听（缺省 ":7863" 绑
@@ -426,7 +426,7 @@ func runServer(configPath string) {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	// 小浣熊（商汤 Raccoon）反代：同进程挂载在统一网关 127.0.0.1:7890 的 /xhx/ 前缀下，与主网关共用 api_key。
+	// Raccoon（商汤 Raccoon）反代：同进程挂载在统一网关 127.0.0.1:7890 的 /xhx/ 前缀下，与主网关共用 api_key。
 	startXhxGateway(ctx, cfg.APIKey, cfg.Listen)
 	go sch.Run(ctx)
 	sch.SetJitter(cfg.Schedule.BalanceRefreshJitterPermill, cfg.Schedule.TaskSweepJitterPermill)

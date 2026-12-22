@@ -17,10 +17,10 @@ import (
 )
 
 // xhxListen 统一网关默认监听地址（iOS 固定 127.0.0.1:7890）。
-// 小浣熊 handler 由 unifiedRouter 挂载在 /xhx/ 前缀下（不再单独监听端口）。
+// Raccoon handler 由 unifiedRouter 挂载在 /xhx/ 前缀下（不再单独监听端口）。
 const xhxListen = "127.0.0.1:7890"
 
-// xhxBasePath 小浣熊网关在统一网关下的路径前缀。
+// xhxBasePath Raccoon网关在统一网关下的路径前缀。
 const xhxBasePath = "/xhx"
 
 // xhxMounted 保存 xhx2api gateway.Run 挂载进来的 HTTP handler。
@@ -35,7 +35,7 @@ func init() {
 	})
 }
 
-// startXhxGateway 在主网关进程内拉起小浣熊网关。
+// startXhxGateway 在主网关进程内拉起Raccoon网关。
 //
 // 配置在 ./xhx/config.json（首次由推荐配置生成后改写关键项），账号在 ./xhx/auths/，
 // 池状态/目录缓存/图片在 ./xhx/data/；鉴权沿用主网关 api_key（/v1 用 Bearer，面板用 ?key=）。
@@ -43,18 +43,18 @@ func init() {
 func startXhxGateway(ctx context.Context, apiKey, listen string) {
 	for _, d := range []string{"xhx/auths", "xhx/data"} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
-			log.Printf("WARN: [xhx] 创建数据目录失败（小浣熊网关未启动）：%v", err)
+			log.Printf("WARN: [xhx] 创建数据目录失败（Raccoon网关未启动）：%v", err)
 			return
 		}
 	}
 	cfgPath := filepath.Join("xhx", "config.json")
 	if err := syncXhxConfig(cfgPath, apiKey, listen); err != nil {
-		log.Printf("WARN: [xhx] 写入配置失败（小浣熊网关未启动）：%v", err)
+		log.Printf("WARN: [xhx] 写入配置失败（Raccoon网关未启动）：%v", err)
 		return
 	}
 	go func() {
 		if err := xhxgw.Run(ctx, cfgPath); err != nil {
-			log.Printf("WARN: [xhx] 小浣熊网关不可用：%v", err)
+			log.Printf("WARN: [xhx] Raccoon网关不可用：%v", err)
 			// 启动失败时不再让主网关空等挂载超时。
 			xhxMountOnce.Do(func() { close(xhxMountedCh) })
 		}
@@ -62,9 +62,9 @@ func startXhxGateway(ctx context.Context, apiKey, listen string) {
 	// 等 handler 挂载完成再让主网关开始监听，避免首轮请求落到 /xhx 时 503。
 	select {
 	case <-xhxMountedCh:
-		log.Printf("[xhx] 小浣熊网关已挂载到 /xhx")
+		log.Printf("[xhx] Raccoon网关已挂载到 /xhx")
 	case <-time.After(5 * time.Second):
-		log.Printf("WARN: [xhx] 小浣熊网关挂载超时，稍后自动生效")
+		log.Printf("WARN: [xhx] Raccoon网关挂载超时，稍后自动生效")
 	}
 }
 
@@ -75,7 +75,7 @@ func syncXhxConfig(path, apiKey, listen string) error {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		fresh = true
 	}
-	// 旧版小浣熊网关（haoxinyu1/xiaohuanxiong2api）也用 ./xhx/config.json，schema 完全不同；
+	// 旧版Raccoon网关（haoxinyu1/xiaohuanxiong2api）也用 ./xhx/config.json，schema 完全不同；
 	// 没有 auth_dir 字段的一律按旧配置/损坏处理，重建推荐配置，避免升级后新网关起不来。
 	if !fresh {
 		if raw, err := os.ReadFile(path); err != nil {
@@ -143,8 +143,8 @@ func syncXhxConfig(path, apiKey, listen string) error {
 }
 
 // setXhxCallbackBase 把浏览器授权回调基址固定为统一网关根地址。
-// 小浣熊网关校验回调路径必须是 /auth/callback（上游授权页也只认这个形状），
-// 所以不能用 /xhx 前缀；统一网关把根路径 /auth/callback 直接交给小浣熊 handler。
+// Raccoon网关校验回调路径必须是 /auth/callback（上游授权页也只认这个形状），
+// 所以不能用 /xhx 前缀；统一网关把根路径 /auth/callback 直接交给Raccoon handler。
 func setXhxCallbackBase(cfg map[string]any, listen string) {
 	login, ok := cfg["login"].(map[string]any)
 	if !ok {
@@ -175,7 +175,7 @@ func writeXhxConfig(path string, cfg map[string]any) error {
 	return os.WriteFile(path, out, 0o600)
 }
 
-// xhxHandler 返回已挂载的小浣熊 handler（尚未挂载时返回 nil）。
+// xhxHandler 返回已挂载的Raccoon handler（尚未挂载时返回 nil）。
 func xhxHandler() http.Handler {
 	if v := xhxMounted.Load(); v != nil {
 		if h, ok := v.(http.Handler); ok {

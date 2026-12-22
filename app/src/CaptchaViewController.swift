@@ -2,7 +2,7 @@ import UIKit
 import WebKit
 import Foundation
 
-/// 小浣熊「每日积分」安全验证（阿里云验证码 2.0 滑块）的人工过验证页面。
+/// Raccoon「每日积分」安全验证（阿里云验证码 2.0 滑块）的人工过验证页面。
 /// iOS 不能启动无头 Chrome，改由 App 内 WKWebView 打开官方工作台并注入验证码脚本，
 /// 用户拖一次滑块，拿到的 captchaVerifyParam 回传给本地网关继续自动领取。
 final class CaptchaViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
@@ -62,7 +62,7 @@ final class CaptchaViewController: UIViewController, WKNavigationDelegate, WKUID
         header.addSubview(closeButton)
 
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.text = "小浣熊安全验证"
+        titleLabel.text = "Raccoon 安全验证"
         titleLabel.font = .systemFont(ofSize: 16, weight: .semibold)
         titleLabel.textAlignment = .center
         header.addSubview(titleLabel)

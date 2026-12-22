@@ -6,13 +6,13 @@
 <title>WorkBuddy2API · 控制台</title>
 <style>
 /* ── 设计令牌：明暗两套独立色板 ─────────────────────────────────────────
-   冷石墨基调（仪表盘语言，非营销页）：底色分层 + 单一靛蓝强调（仅交互），
+   冷石墨基调（仪表盘语言，非营销页）：底色分层 + 统一 RaccoonBuddy 蓝强调（仅交互），
    语义色只给状态。等宽数字承载所有观测值，tabular-nums 对齐。 */
 :root {
   --bg: #0c0e14; --surface: #14171f; --surface-2: #1a1e28; --raise: #202531;
   --line: #262c3a; --line-soft: #1e232e;
-  --ink: #e8ebf2; --ink-2: #a8b0c2; --ink-3: #6b7488;
-  --accent: #5b7cfa; --accent-ink: #ffffff; --accent-soft: rgba(91,124,250,.13);
+  --ink: #e8ebf2; --ink-2: #a8b0c2; --ink-3: #7c8599;
+  --accent: #60a5fa; --accent-solid: #2563eb; --accent-ink: #ffffff; --accent-soft: rgba(96,165,250,.15);
   --ok: #3ddc97; --ok-soft: rgba(61,220,151,.12);
   /* 模型状态徽章配色（深色主题） */
   --mb-free: #ff7b72; --mb-free-soft: rgba(255,123,114,.12);
@@ -27,9 +27,9 @@
 [data-theme="light"] {
   --bg: #f4f5f8; --surface: #ffffff; --surface-2: #f8f9fb; --raise: #ffffff;
   --line: #e2e5ec; --line-soft: #eceef3;
-  --ink: #14171f; --ink-2: #545c6e; --ink-3: #8b93a5;
-  --accent: #3d5fe0; --accent-ink: #ffffff; --accent-soft: rgba(61,95,224,.09);
-  --ok: #0f9d63; --ok-soft: rgba(15,157,99,.1);
+  --ink: #14171f; --ink-2: #545c6e; --ink-3: #666E7F;
+  --accent: #2563eb; --accent-solid: #2563eb; --accent-ink: #ffffff; --accent-soft: rgba(37,99,235,.10);
+  --ok: #0a7a4c; --ok-soft: rgba(10,122,76,.1);
   --mb-free: #c0392b; --mb-free-soft: rgba(192,57,43,.09);
   --mb-night: #0f8a80; --mb-night-soft: rgba(15,138,128,.10);
   --mb-pro: #b47611; --mb-pro-soft: rgba(180,118,17,.11);
@@ -244,7 +244,7 @@ button {
 }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 550; }
+button.primary { background: var(--accent-solid, var(--accent)); border-color: var(--accent-solid, var(--accent)); color: var(--accent-ink); font-weight: 550; }
 button.primary:hover:not(:disabled) { filter: brightness(1.08); }
 button.ghost { background: transparent; }
 button.danger { color: var(--bad); }
@@ -744,7 +744,7 @@ legend { font-size: 12px; color: var(--ink-3); font-weight: 600; padding-bottom:
 .updbar .uact { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
   border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer; text-decoration: none; }
 .updbar .uact:hover { border-color: var(--accent); color: var(--ink); }
-.updbar .uact.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.updbar .uact.primary { background: var(--accent-solid, var(--accent)); border-color: var(--accent-solid, var(--accent)); color: var(--accent-ink); }
 .updbar .uact[hidden] { display: none; }
 @media (max-width: 640px) {
   .updbar { flex-wrap: wrap; gap: 8px; }
@@ -757,10 +757,6 @@ legend { font-size: 12px; color: var(--ink-3); font-weight: 600; padding-bottom:
 <body>
 <div class="shell">
   <nav class="nav" id="navDrawer">
-    <div class="brand">
-      <div class="name">WorkBuddy2API</div>
-      <div class="sub" id="navSub">控制台</div>
-    </div>
     <ul>
       <li><a href="#accounts" data-view="accounts" class="on">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="5.5" r="2.6"/><path d="M2.8 13.5c.6-2.6 2.7-4 5.2-4s4.6 1.4 5.2 4"/></svg>
@@ -786,7 +782,7 @@ legend { font-size: 12px; color: var(--ink-3); font-weight: 600; padding-bottom:
     </ul>
     <div class="sig">
       <div class="row"><span class="pulse" id="navPulse"></span><span id="navState">连接中</span></div>
-      <div class="row" style="margin-top:5px"><span id="navVer">v-</span> · <span id="navRedis">-</span></div>
+      <div class="row" style="margin-top:5px"><span id="navVer">v1.29.0</span></div>
     </div>
   </nav>
 
