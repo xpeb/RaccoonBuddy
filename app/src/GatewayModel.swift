@@ -242,7 +242,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 
     private func loadTab(_ tab: GatewayTab) {
         let ready = tab == .workbuddy ? wbReady : xhxReady
-        let wv = tab == .workbuddy ? wbWebView : xhxWebView
+        let wv: WKWebView = tab == .workbuddy ? wbWebView! : xhxWebView!
         guard ready, let url = tabURL(tab) else { return }
         wv.stopLoading()
         if tab == .workbuddy { wbRetry = 0; wbLoaded = true } else { xhxRetry = 0; xhxLoaded = true }
@@ -271,7 +271,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private func unloadTab(_ tab: GatewayTab) {
         let loaded = tab == .workbuddy ? wbLoaded : xhxLoaded
         guard loaded else { return }
-        let wv = tab == .workbuddy ? wbWebView : xhxWebView
+        let wv: WKWebView = tab == .workbuddy ? wbWebView! : xhxWebView!
         wv.stopLoading()
         wv.loadHTMLString("", baseURL: nil)
         if tab == .workbuddy { wbLoaded = false } else { xhxLoaded = false }
@@ -285,7 +285,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         let tab = selectedTab
         let ready = tab == .workbuddy ? wbReady : xhxReady
         guard ready else { startPolling(); return }
-        let wv = tab == .workbuddy ? wbWebView : xhxWebView
+        let wv: WKWebView = tab == .workbuddy ? wbWebView! : xhxWebView!
         if let u = wv.url, Gateway.isLoopback(u.host) {
             wv.reload()
         } else {
