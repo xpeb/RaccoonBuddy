@@ -5,7 +5,7 @@ name: RaccoonBuddy
 display_name: RaccoonBuddy
 bundle_id: com.minis.raccoonbuddy
 version: "1.0"
-build: "21"
+build: "22"
 min_ios: "17.0"
 sdk: /root/.ios-sdk/iPhoneOS27.1.sdk
 language: swift

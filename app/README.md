@@ -69,3 +69,8 @@ sh /var/minis/workspace/build-all.sh   # Go ios c-archive → Assets.car → Swi
 - 统一面板：新增 `cmd/server/panelshell.go`，`/panel/` 为标签页壳，内嵌 `/wb/panel/` 与 `/xhx/panel/`；WorkBuddy 子网关也挂载到 `/wb/` 前缀，其面板改为 `PANEL_BASE` 自适应路径。App 两个原生标签页以 `?embed=1&tab=wb|xhx` 加载同一面板。
 - 统一 API：新增 `cmd/server/unified.go`，`/v1` 按 `model` 前缀路由（`xhx/` → 小浣熊并剥前缀，其余 → WorkBuddy），`/v1/models` 聚合两边模型并为小浣熊模型加 `xhx/` 前缀；支持 `X-Backend` / `?backend=` 强制指定。
 - 保留 `/wb/v1`、`/xhx/v1` 直连路径与 `/xhx/captcha/*` 验证码桥；根路径 `/auth/callback` 交给小浣熊处理浏览器授权回调（上游只认这个路径形状）。
+
+## build 22：移动端布局与 App 图标修复
+
+- WorkBuddy 移动端：`mobile.css` 在 ≤760px 下把 `.shell` 从桌面两列 grid 改为块级布局（`.main` 占满宽度）并禁止横向溢出，修复面板在手机/统一面板 iframe 内整体错位、左右被裁切。
+- App 图标：`AppIcon.appiconset/Contents.json` 补上 `"platform": "ios"`，`actool --app-icon AppIcon` 才会把 AppIcon 编译进 `Assets.car`（此前只编进了 LaunchLogo/LaunchBG，桌面显示默认空白图标）。

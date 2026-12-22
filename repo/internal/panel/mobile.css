@@ -28,7 +28,12 @@
   html[data-theme="dark"], html[data-theme="dark"] body { color-scheme: only dark; }
   html[data-theme="light"], html[data-theme="light"] body { color-scheme: only light; }
   /* 基础两行：视口高度链路 + 禁止手机浏览器自动放大字号（避免横向溢出） */
-  html, body { height: 100%; -webkit-text-size-adjust: 100%; }
+  html, body { height: 100%; -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+  /* 关键：桌面端 .shell 是 208px + 1fr 的两列 grid；手机端 .nav 已 fixed 脱离文档流，
+     若保留两列 grid，.main 会被塞进 208px 的第一列导致整页错位/横向溢出。
+     手机端改为块级布局，主区占满视口宽度。 */
+  .shell { display: block; }
+  .main { width: 100%; min-width: 0; }
 
   /* ── 1. 侧栏 → 抽屉 ────────────────────────────────────────────────
      position:fixed + transform（走合成层，不触发重排）；开合由 app.js 切 .open。
