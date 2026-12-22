@@ -7,18 +7,30 @@ struct NativePanelView: View {
     @StateObject private var dash = NativeDashboardModel()
     @State private var confirm: ConfirmAction?
     @State private var notice: String?
+    @State private var section = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Picker("", selection: $section) {
+                    Text("账号池").tag(0)
+                    Text("模型").tag(1)
+                    Text("日志").tag(2)
+                }
+                .pickerStyle(.segmented)
                 if let err = dash.error {
                     Text(err)
                         .font(.footnote)
                         .foregroundStyle(.red)
                         .padding(.horizontal, 4)
                 }
-                summary
-                accounts
+                switch section {
+                case 1: modelsSection
+                case 2: logsSection
+                default:
+                    summary
+                    accounts
+                }
             }
             .padding(12)
         }
@@ -28,6 +40,10 @@ struct NativePanelView: View {
         .onDisappear { dash.stop() }
         .onChange(of: model.selectedTab) { _, tab in
             dash.start(tab: tab, key: model.apiKey())
+            if section != 0 { dash.loadSection(section, tab: tab, key: model.apiKey()) }
+        }
+        .onChange(of: section) { _, sec in
+            if sec != 0 { dash.loadSection(sec, tab: model.selectedTab, key: model.apiKey()) }
         }
         .confirmationDialog(confirm?.title ?? "", isPresented: Binding(
             get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
@@ -56,6 +72,68 @@ struct NativePanelView: View {
         notice = msg
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
             if notice == msg { notice = nil }
+        }
+    }
+
+    private var modelsSection: some View {
+        let list = dash.models
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("模型").font(.headline)
+                Spacer()
+                Text("\(list.count) 个模型").font(.caption).foregroundStyle(.secondary)
+            }
+            if list.isEmpty {
+                Text("暂无模型数据").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 20)
+            } else {
+                ForEach(Array(list.enumerated()), id: \.offset) { _, m in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text((m["id"] as? String) ?? "-").font(.subheadline.monospaced().weight(.semibold)).lineLimit(1)
+                            if (m["default"] as? Bool) == true { tag("默认") }
+                            if (m["vision"] as? Bool) == true { tag("视觉") }
+                            Spacer()
+                        }
+                        if let name = m["name"] as? String, !name.isEmpty, name != (m["id"] as? String) {
+                            Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        HStack(spacing: 10) {
+                            if let ctx = m["context_length"] as? NSNumber {
+                                Text("上下文 \(ctx.intValue)").font(.caption2).foregroundStyle(.secondary)
+                            }
+                            if let credits = m["credits"] as? String, !credits.isEmpty {
+                                Text(credits).font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+        }
+    }
+
+    private var logsSection: some View {
+        let list = dash.logs
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("运行日志").font(.headline)
+                Spacer()
+                Text("\(list.count) 条").font(.caption).foregroundStyle(.secondary)
+            }
+            if list.isEmpty {
+                Text("暂无日志").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 20)
+            } else {
+                ForEach(list) { item in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(item.time).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                        Text(item.text).font(.caption.monospaced()).foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
         }
     }
 
@@ -182,6 +260,8 @@ struct NativePanelView: View {
 final class NativeDashboardModel: ObservableObject {
     @Published var wbData: [String: Any] = [:]
     @Published var xhxData: [String: Any] = [:]
+    @Published var models: [[String: Any]] = []
+    @Published var logs: [LogItem] = []
     @Published var error: String?
 
     private var timer: Timer?
@@ -200,6 +280,58 @@ final class NativeDashboardModel: ObservableObject {
     func accounts(tab: GatewayTab) -> [[String: Any]] {
         let d = tab == .workbuddy ? wbData : xhxData
         return (d["accounts"] as? [[String: Any]]) ?? []
+    }
+
+    func loadSection(_ section: Int, tab: GatewayTab, key: String) {
+        Task {
+            if section == 1 { await fetchModels(tab: tab, key: key) }
+            if section == 2 { await fetchLogs(tab: tab, key: key) }
+        }
+    }
+
+    @MainActor
+    func fetchModels(tab: GatewayTab, key: String) async {
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        let obj = await getJSON(base + "/panel/api/models", key: key)
+        if let arr = obj["models"] as? [[String: Any]] {
+            models = arr
+            error = nil
+        } else if let e = obj["error"] as? String {
+            error = e
+        }
+    }
+
+    @MainActor
+    func fetchLogs(tab: GatewayTab, key: String) async {
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        let obj = await getJSON(base + "/panel/api/logs", key: key)
+        var out: [LogItem] = []
+        if let entries = obj["entries"] as? [[String: Any]] {
+            for e in entries.reversed() {
+                out.append(LogItem(time: String((e["ts"] as? String ?? "").suffix(8).prefix(5)),
+                                   text: e["text"] as? String ?? ""))
+            }
+        } else if let lines = obj["lines"] as? [[String: Any]] {
+            for e in lines {
+                out.append(LogItem(time: e["time"] as? String ?? "", text: e["text"] as? String ?? ""))
+            }
+        }
+        logs = out
+        error = nil
+    }
+
+    private func getJSON(_ urlString: String, key: String) async -> [String: Any] {
+        guard let url = URL(string: urlString) else { return [:] }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        if !key.isEmpty { req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        do {
+            let (data, resp) = try await session.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard code == 200 else { return ["error": "HTTP \(code)"] }
+            return (try JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        } catch {
+            return ["error": error.localizedDescription]
+        }
     }
 
     func start(tab: GatewayTab, key: String) {
@@ -268,6 +400,12 @@ extension Dictionary where Key == String, Value == Any {
     }
 }
 
+
+struct LogItem: Identifiable {
+    let id = UUID()
+    let time: String
+    let text: String
+}
 
 enum AccountAction: String {
     case checkin, balance, pause, resume, disable, revive, remove
