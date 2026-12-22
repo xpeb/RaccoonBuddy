@@ -8,7 +8,7 @@
   /* 0. 主题跟随面板设置；退出手机浏览器「自动暗化/强制深色」 */
   html[data-theme="dark"], html[data-theme="dark"] body { color-scheme: only dark; }
   html[data-theme="light"], html[data-theme="light"] body { color-scheme: only light; }
-  html, body { height: 100%; -webkit-text-size-adjust: 100%; }
+  html, body { height: 100%; -webkit-text-size-adjust: 100%; overflow-x: hidden; }
 
   /* 1. 侧栏 → 抽屉（transform 走合成层，开合由 app.js / mobile.js 切 .open） */
   /* 壳层退回单列：侧栏是 fixed 抽屉，不占主区列宽；少了这条主区只剩 390-208=182px */
@@ -37,7 +37,7 @@
   .topbar h2 { font-size: 15px; }
   .topbar .sep, .topbar .meta { display: none; }
   .topbar button { padding: 5px 9px; font-size: 12.5px; border-radius: 8px; }
-  .topbar button.icon { padding: 5px 8px; }
+  .topbar button.icon, .topbar a.icon { padding: 5px 8px; min-height: 32px; }
   .topbar #btnAdd { padding: 5px 12px; }
 
   /* 3. 宽表 → 卡片（字段名由 mobile.js 从表头抄进 data-l） */
@@ -177,7 +177,8 @@
 
   /* 5. 其余栅格与列表收紧 */
   .view { padding: 10px 10px 40px; }
-  .stats { border-radius: 12px; margin-bottom: 10px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 12px; margin-bottom: 10px; }
+  .stats.s3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat { padding: 7px 9px; min-width: 0; }
   .stat .v { font-size: 15px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
   .stat .k { font-size: 9.5px; margin-top: 1px; }

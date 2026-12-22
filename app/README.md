@@ -100,3 +100,9 @@ sh /var/minis/workspace/build-all.sh   # Go ios c-archive → Assets.car → Swi
 - App 全部改用纯 Swift + SwiftUI：`@main App`、`ContentView`、`GatewayModel`、`CaptchaView`、`WebView`（UIViewRepresentable）。
 - 构建工具链固定 Xcode 27 + iOS 27 SDK，部署目标 iOS 27.0。
 - 版本号 1.0、构建号 1。
+
+## 深度优化（1.0）
+
+- Swift：并行探测双网关、复用 URLSession、共享 WKProcessPool、懒加载页面、后台标签 45 秒后卸载、隐藏 WebView 移出视图树。
+- Go：iOS 下 `debug.SetGCPercent(50)` + 384MB 软内存上限，降低网关常驻内存。
+- 移动端：两面板统一 2 列统计卡、顶栏图标按钮最小 32pt 触控高度、横向溢出兜底。

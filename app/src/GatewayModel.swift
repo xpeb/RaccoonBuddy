@@ -42,7 +42,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private var captchaChecking = false
     private var keepAliveStarted = false
     private var pendingUnload: DispatchWorkItem?
-    private static let processPool = WKProcessPool()
+    static let processPool = WKProcessPool()
     private lazy var probeSession: URLSession = {
         let sc = URLSessionConfiguration.ephemeral
         sc.timeoutIntervalForRequest = 2
@@ -57,10 +57,6 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         prepareStorage()
         wbWebView = makeWebView()
         xhxWebView = makeWebView()
-        wbWebView.navigationDelegate = self
-        wbWebView.uiDelegate = self
-        xhxWebView.navigationDelegate = self
-        xhxWebView.uiDelegate = self
         AudioKeepAlive.shared.onStateChange = { [weak self] _, message in
             guard let self, !message.isEmpty else { return }
             DispatchQueue.main.async {
@@ -84,6 +80,10 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         wv.isOpaque = true
         wv.backgroundColor = Gateway.accentUIColor
         wv.scrollView.backgroundColor = Gateway.accentUIColor
+        wv.navigationDelegate = self
+        wv.uiDelegate = self
+        wv.allowsLinkPreview = false
+        wv.allowsBackForwardNavigationGestures = false
         return wv
     }
 
@@ -107,20 +107,6 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         }
         apiKeyCache = key
         return key
-    }
-
-    private func injectAPIKey() {
-        let data = (try? JSONSerialization.data(withJSONObject: [apiKey()])) ?? Data("[\"\"]".utf8)
-        var literal = String(data: data, encoding: .utf8) ?? "[\"\"]"
-        literal.removeFirst()
-        literal.removeLast()
-        let js = "(function(){try{var k=\(literal);if(k){localStorage.setItem('wb2api.key',k);localStorage.setItem('xhx_key',k);}else{localStorage.removeItem('wb2api.key');localStorage.removeItem('xhx_key');}}catch(e){}})();"
-        let script = WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-        for wv in [wbWebView!, xhxWebView!] {
-            let uc = wv.configuration.userContentController
-            uc.removeAllUserScripts()
-            uc.addUserScript(script)
-        }
     }
 
     // MARK: - Gateway lifecycle
@@ -156,46 +142,44 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 
     private func pollGateways() {
         pollCount += 1
-        pollStep(workbuddy: true) { [weak self] in
-            self?.pollStep(workbuddy: false) { [weak self] in
-                self?.completePollCycle()
-            }
-        }
-    }
-
-    private func pollStep(workbuddy: Bool, _ done: @escaping () -> Void) {
-        if workbuddy {
-            if wbReady { done(); return }
+        let group = DispatchGroup()
+        if !wbReady {
+            group.enter()
             probe(Gateway.workbuddyBase + "/healthz", requireOK: false) { [weak self] ok in
                 DispatchQueue.main.async {
-                    guard let self else { return }
-                    if ok && !self.wbReady {
-                        self.wbReady = true
-                        self.apiKeyCache = nil
-                        self.injectAPIKey()
-                        self.failed = false
-                        self.refreshStatus()
-                        if self.selectedTab == .workbuddy && !self.wbLoaded { self.loadTab(.workbuddy) }
-                    }
-                    done()
-                }
-            }
-        } else {
-            if xhxReady { done(); return }
-            probe(Gateway.xhxBase + "/healthz", requireOK: true) { [weak self] ok in
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    if ok && !self.xhxReady {
-                        self.xhxReady = true
-                        self.failed = false
-                        self.refreshStatus()
-                        if self.selectedTab == .xhx && !self.xhxLoaded { self.loadTab(.xhx) }
-                        self.startCaptchaWatcher()
-                    }
-                    done()
+                    guard let self else { group.leave(); return }
+                    if ok && !self.wbReady { self.onWBReady() }
+                    group.leave()
                 }
             }
         }
+        if !xhxReady {
+            group.enter()
+            probe(Gateway.xhxBase + "/healthz", requireOK: true) { [weak self] ok in
+                DispatchQueue.main.async {
+                    guard let self else { group.leave(); return }
+                    if ok && !self.xhxReady { self.onXhxReady() }
+                    group.leave()
+                }
+            }
+        }
+        group.notify(queue: .main) { [weak self] in self?.completePollCycle() }
+    }
+
+    private func onWBReady() {
+        wbReady = true
+        apiKeyCache = nil
+        failed = false
+        refreshStatus()
+        if selectedTab == .workbuddy && !wbLoaded { loadTab(.workbuddy) }
+    }
+
+    private func onXhxReady() {
+        xhxReady = true
+        failed = false
+        refreshStatus()
+        if selectedTab == .xhx && !xhxLoaded { loadTab(.xhx) }
+        startCaptchaWatcher()
     }
 
     private func completePollCycle() {
@@ -258,7 +242,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
 
     private func loadTab(_ tab: GatewayTab) {
         let ready = tab == .workbuddy ? wbReady : xhxReady
-        let wv = tab == .workbuddy ? wbWebView! : xhxWebView!
+        let wv = tab == .workbuddy ? wbWebView : xhxWebView
         guard ready, let url = tabURL(tab) else { return }
         wv.stopLoading()
         if tab == .workbuddy { wbRetry = 0; wbLoaded = true } else { xhxRetry = 0; xhxLoaded = true }
@@ -287,7 +271,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private func unloadTab(_ tab: GatewayTab) {
         let loaded = tab == .workbuddy ? wbLoaded : xhxLoaded
         guard loaded else { return }
-        let wv = tab == .workbuddy ? wbWebView! : xhxWebView!
+        let wv = tab == .workbuddy ? wbWebView : xhxWebView
         wv.stopLoading()
         wv.loadHTMLString("", baseURL: nil)
         if tab == .workbuddy { wbLoaded = false } else { xhxLoaded = false }
@@ -301,7 +285,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         let tab = selectedTab
         let ready = tab == .workbuddy ? wbReady : xhxReady
         guard ready else { startPolling(); return }
-        let wv = tab == .workbuddy ? wbWebView! : xhxWebView!
+        let wv = tab == .workbuddy ? wbWebView : xhxWebView
         if let u = wv.url, Gateway.isLoopback(u.host) {
             wv.reload()
         } else {

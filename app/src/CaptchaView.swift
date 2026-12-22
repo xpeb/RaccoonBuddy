@@ -30,9 +30,13 @@ final class CaptchaController: NSObject, ObservableObject, WKNavigationDelegate,
         super.init()
         let cfg = WKWebViewConfiguration()
         cfg.defaultWebpagePreferences.allowsContentJavaScript = true
+        cfg.processPool = GatewayModel.processPool
+        cfg.dataDetectorTypes = []
         webView = WKWebView(frame: .zero, configuration: cfg)
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        webView.allowsLinkPreview = false
+        webView.allowsBackForwardNavigationGestures = false
     }
 
     deinit {
