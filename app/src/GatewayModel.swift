@@ -2,23 +2,39 @@ import SwiftUI
 import WebKit
 import UIKit
 import Foundation
+import Combine
 
-final class GatewayModel: NSObject, ObservableObject {
+struct JSDialog: Identifiable {
+    enum Kind { case alert, confirm, prompt }
+    let id = UUID()
+    let kind: Kind
+    let message: String
+    let defaultText: String?
+    let onAlert: () -> Void
+    let onConfirm: (Bool) -> Void
+    let onPrompt: (String?) -> Void
+}
+
+final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     @Published var selectedTab: GatewayTab = .workbuddy
     @Published var wbReady = false
     @Published var xhxReady = false
     @Published var statusText = "网关启动中…"
     @Published var statusColor: Color = .orange
     @Published var keepAlive: Bool
+    @Published var dialog: JSDialog?
     @Published var captchaTask: CaptchaTask?
-    @Published var refreshTick = 0
+
+    var webView: WKWebView!
 
     private var docsDir = ""
     private var configPath = ""
     private var apiKeyCache: String?
+    private var panelLoaded = false
     private var polling = false
     private var failed = false
     private var pollCount = 0
+    private var navRetry = 0
     private var captchaTimer: Timer?
     private var captchaChecking = false
     private var keepAliveStarted = false
@@ -35,6 +51,7 @@ final class GatewayModel: NSObject, ObservableObject {
         keepAlive = d.object(forKey: Gateway.keepAlivePref) == nil ? true : d.bool(forKey: Gateway.keepAlivePref)
         super.init()
         prepareStorage()
+        webView = makeWebView()
         AudioKeepAlive.shared.onStateChange = { [weak self] _, message in
             guard let self, !message.isEmpty else { return }
             DispatchQueue.main.async {
@@ -45,6 +62,25 @@ final class GatewayModel: NSObject, ObservableObject {
             }
         }
         bootGateway()
+    }
+
+    private func makeWebView() -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.defaultWebpagePreferences.allowsContentJavaScript = true
+        cfg.allowsInlineMediaPlayback = true
+        cfg.preferences.javaScriptCanOpenWindowsAutomatically = true
+        cfg.processPool = Self.processPool
+        cfg.dataDetectorTypes = []
+        let wv = WKWebView(frame: .zero, configuration: cfg)
+        wv.isOpaque = false
+        wv.backgroundColor = .clear
+        wv.scrollView.backgroundColor = .clear
+        wv.scrollView.isOpaque = false
+        wv.navigationDelegate = self
+        wv.uiDelegate = self
+        wv.allowsLinkPreview = false
+        wv.allowsBackForwardNavigationGestures = false
+        return wv
     }
 
     private func prepareStorage() {
@@ -131,13 +167,25 @@ final class GatewayModel: NSObject, ObservableObject {
         apiKeyCache = nil
         failed = false
         refreshStatus()
+        loadPanelIfNeeded()
+        preloadOtherIfReady()
     }
 
     private func onXhxReady() {
         xhxReady = true
         failed = false
         refreshStatus()
+        preloadOtherIfReady()
+        if panelLoaded {
+            webView.evaluateJavaScript("window.__rbReloadTab && window.__rbReloadTab('xhx')", completionHandler: nil)
+        }
         startCaptchaWatcher()
+    }
+
+    /// 两个网关都就绪后，让面板壳预加载另一个 iframe：切换标签零等待、零闪屏。
+    private func preloadOtherIfReady() {
+        guard wbReady && xhxReady, panelLoaded else { return }
+        webView.evaluateJavaScript("window.__rbPreload && window.__rbPreload()", completionHandler: nil)
     }
 
     private func completePollCycle() {
@@ -159,6 +207,7 @@ final class GatewayModel: NSObject, ObservableObject {
     private func onPollTimeout() {
         failed = true
         refreshStatus()
+        loadPanelIfNeeded()
     }
 
     private func refreshStatus() {
@@ -184,16 +233,57 @@ final class GatewayModel: NSObject, ObservableObject {
 
     // MARK: - Tabs
 
-    func onTabChange(_ tab: GatewayTab) {
-        if !(wbReady && xhxReady) { startPolling() }
+    private func panelURL() -> URL? {
+        var comps = URLComponents(string: Gateway.workbuddyBase + "/panel/")
+        var items = [
+            URLQueryItem(name: "embed", value: "1"),
+            URLQueryItem(name: "tab", value: selectedTab.tabParam),
+        ]
+        let k = apiKey()
+        if !k.isEmpty { items.append(URLQueryItem(name: "key", value: k)) }
+        comps?.queryItems = items
+        return comps?.url
     }
 
-    func onStatusTap() {
-        if wbReady && xhxReady {
-            refreshTick += 1
+    /// 单 WebView 加载统一面板壳（两个子面板作为同页 iframe，标签切换走 JS 不重载）。
+    private func loadPanelIfNeeded() {
+        guard !panelLoaded, wbReady, let url = panelURL() else { return }
+        panelLoaded = true
+        navRetry = 0
+        webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
+    }
+
+    private func reloadPanel() {
+        panelLoaded = false
+        loadPanelIfNeeded()
+    }
+
+    func onTabChange(_ tab: GatewayTab) {
+        if wbReady {
+            if !panelLoaded {
+                loadPanelIfNeeded()
+            } else {
+                webView.evaluateJavaScript("window.__rbShowTab && window.__rbShowTab('" + tab.tabParam + "')", completionHandler: nil)
+            }
         } else {
             startPolling()
         }
+    }
+
+    func onReload() {
+        if !(wbReady && xhxReady) {
+            startPolling()
+            return
+        }
+        if let u = webView.url, Gateway.isLoopback(u.host), panelLoaded {
+            webView.reload()
+        } else {
+            reloadPanel()
+        }
+    }
+
+    func onStatusTap() {
+        if wbReady && xhxReady { onReload() } else { startPolling() }
     }
 
     // MARK: - Keep alive / scene
@@ -268,4 +358,109 @@ final class GatewayModel: NSObject, ObservableObject {
         }.resume()
     }
 
+    // MARK: - JS dialog
+
+    var dialogTitle: String {
+        guard let d = dialog else { return "" }
+        switch d.kind {
+        case .alert: return "提示"
+        case .confirm: return "确认"
+        case .prompt: return "输入"
+        }
+    }
+
+    func resolveDialog(_ value: String?) {
+        guard let d = dialog else { return }
+        dialog = nil
+        switch d.kind {
+        case .alert: d.onAlert()
+        case .confirm: d.onConfirm(value != nil)
+        case .prompt: d.onPrompt(value)
+        }
+    }
+
+    // MARK: - WKNavigationDelegate
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        navRetry = 0
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
+        guard wbReady else { return }
+        if navRetry >= 6 { return }
+        navRetry += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + 0.3 * Double(navRetry)) { [weak self] in
+            self?.reloadPanel()
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else {
+            decisionHandler(.allow); return
+        }
+        let target = navigationAction.targetFrame
+        switch scheme {
+        case "http", "https":
+            if let f = target, !f.isMainFrame {
+                if Gateway.isAllowedSubframe(url.host) {
+                    decisionHandler(.allow)
+                } else {
+                    UIApplication.shared.open(url)
+                    decisionHandler(.cancel)
+                }
+                return
+            }
+            if target == nil { decisionHandler(.allow); return }
+            if Gateway.isLoopback(url.host) {
+                decisionHandler(.allow); return
+            }
+            UIApplication.shared.open(url)
+            decisionHandler(.cancel)
+        case "about", "blob", "data":
+            decisionHandler(.allow)
+        case "javascript", "file":
+            decisionHandler(.cancel)
+        default:
+            decisionHandler(.cancel)
+            if UIApplication.shared.canOpenURL(url) { UIApplication.shared.open(url) }
+        }
+    }
+
+    // MARK: - WKUIDelegate
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else { return nil }
+        if Gateway.isLoopback(url.host) {
+            webView.load(URLRequest(url: url))
+        } else if scheme == "http" || scheme == "https" {
+            UIApplication.shared.open(url)
+        }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        if dialog != nil { completionHandler(); return }
+        dialog = JSDialog(kind: .alert, message: message, defaultText: nil,
+                          onAlert: completionHandler, onConfirm: { _ in }, onPrompt: { _ in })
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        if dialog != nil { completionHandler(false); return }
+        dialog = JSDialog(kind: .confirm, message: message, defaultText: nil,
+                          onAlert: {}, onConfirm: completionHandler, onPrompt: { _ in })
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                 defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (String?) -> Void) {
+        if dialog != nil { completionHandler(nil); return }
+        dialog = JSDialog(kind: .prompt, message: prompt, defaultText: defaultText,
+                          onAlert: {}, onConfirm: { _ in }, onPrompt: completionHandler)
+    }
 }

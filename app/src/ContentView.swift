@@ -2,15 +2,30 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var model: GatewayModel
+    @State private var dialogText = ""
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            NativePanelView(model: model)
+            WebView(webView: model.webView)
         }
         .background(Color(.systemBackground))
         .onAppear { model.onAppear() }
         .onChange(of: model.selectedTab) { _, tab in model.onTabChange(tab) }
+        .onChange(of: model.dialog?.id) { _, _ in dialogText = model.dialog?.defaultText ?? "" }
+        .alert(model.dialogTitle,
+               isPresented: Binding(get: { model.dialog != nil }, set: { if !$0 { model.resolveDialog(nil) } }),
+               presenting: model.dialog) { dialog in
+            if dialog.kind == .prompt {
+                TextField("", text: $dialogText)
+            }
+            Button("取消", role: .cancel) { model.resolveDialog(nil) }
+            Button("确定") {
+                model.resolveDialog(dialog.kind == .prompt ? dialogText : (dialog.kind == .confirm ? "ok" : ""))
+            }
+        } message: { dialog in
+            Text(dialog.message)
+        }
         .fullScreenCover(item: $model.captchaTask) { task in
             CaptchaView(task: task, apiKey: model.apiKey(), onFinish: { _ in model.captchaTask = nil })
         }

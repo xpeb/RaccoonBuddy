@@ -17,8 +17,8 @@ echo "==> Go iOS c-archive"
   cd repo
   CC="$CLANG -target arm64-apple-ios27.0 -isysroot $SDK" \
   GOOS=ios GOARCH=arm64 CGO_ENABLED=1 \
-  go build -tags iosgw -buildmode=c-archive -trimpath \
-    -ldflags="-s -w -buildid= -X main.appVersion=$APP_VERSION" \
+  go build -tags iosgw -buildmode=c-archive \
+    -ldflags="-s -w -X main.appVersion=$APP_VERSION" \
     -o ../app/lib/libwb2api.a ./cmd/server
 )
 
@@ -34,13 +34,13 @@ echo "==> Swift app"
 APP="app/build/Payload/RaccoonBuddy.app"
 rm -rf app/build
 mkdir -p "$APP"
-"$SWIFTC" -target arm64-apple-ios27.0 -sdk "$SDK" -Osize -whole-module-optimization \
+"$SWIFTC" -target arm64-apple-ios27.0 -sdk "$SDK" -O \
   -module-name RaccoonBuddy \
   app/src/*.swift \
   -L app/lib -lwb2api \
   -framework UIKit -framework Foundation -framework WebKit \
   -framework AVFoundation \
-  -lresolv -Xlinker -dead_strip -Xlinker -x -Xlinker -S \
+  -lresolv -Xlinker -dead_strip \
   -o "$APP/RaccoonBuddy"
 
 cp app/Info.plist "$APP/Info.plist"
@@ -50,5 +50,5 @@ codesign --force --sign - "$APP"
 echo "==> IPA"
 cd app/build
 rm -f RaccoonBuddy.ipa
-zip -qry -9 RaccoonBuddy.ipa Payload
+zip -qry RaccoonBuddy.ipa Payload
 ls -lh RaccoonBuddy.ipa

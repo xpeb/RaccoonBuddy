@@ -14,8 +14,8 @@ import "runtime/debug"
 //export WbStart
 func WbStart(cfgPath *C.char) C.int {
 	// iOS 内存受限：更积极的 GC 与软内存上限，降低网关常驻内存。
-	debug.SetGCPercent(30)
-	debug.SetMemoryLimit(256 << 20)
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(384 << 20)
 	runServer(C.GoString(cfgPath))
 	return 0
 }
