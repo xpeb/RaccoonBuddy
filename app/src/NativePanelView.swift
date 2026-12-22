@@ -214,17 +214,48 @@ struct NativePanelView: View {
                 Button("开始 OAuth 登录") { Task { await dash.startWBLogin(tab: model.selectedTab, key: model.apiKey()) } }
                     .buttonStyle(.bordered)
             } else {
-                Text("粘贴账号 JSON / access_token / 授权回调链接").font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $dash.importContent)
-                    .font(.caption.monospaced()).frame(minHeight: 140)
-                    .padding(6).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
-                    .autocorrectionDisabled().textInputAutocapitalization(.never)
-                Button("导入账号") { Task { await dash.importRaccoon(tab: model.selectedTab, key: model.apiKey()) } }
-                    .buttonStyle(.borderedProminent).tint(Gateway.accent)
-                Divider()
-                Text("浏览器授权登录").font(.subheadline.weight(.semibold))
-                Button("开始浏览器授权") { Task { await dash.startXHXLogin(tab: model.selectedTab, key: model.apiKey()) } }
-                    .buttonStyle(.bordered)
+                Picker("", selection: $dash.raccoonLoginMode) {
+                    Text("导入").tag(0)
+                    Text("授权").tag(1)
+                    Text("扫码").tag(2)
+                    Text("短信").tag(3)
+                    Text("密码").tag(4)
+                }
+                .pickerStyle(.segmented)
+                switch dash.raccoonLoginMode {
+                case 0:
+                    Text("粘贴账号 JSON / access_token / 授权回调链接").font(.caption).foregroundStyle(.secondary)
+                    TextEditor(text: $dash.importContent)
+                        .font(.caption.monospaced()).frame(minHeight: 120)
+                        .padding(6).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    Button("导入账号") { Task { await dash.importRaccoon(tab: model.selectedTab, key: model.apiKey()) } }
+                        .buttonStyle(.borderedProminent).tint(Gateway.accent)
+                case 1:
+                    Text("浏览器授权登录").font(.subheadline.weight(.semibold))
+                    Button("开始浏览器授权") { Task { await dash.startXHXLogin(tab: model.selectedTab, key: model.apiKey()) } }
+                        .buttonStyle(.bordered)
+                case 2:
+                    Button("开始扫码登录") { Task { await dash.startXHXQR(tab: model.selectedTab, key: model.apiKey()) } }
+                        .buttonStyle(.borderedProminent).tint(Gateway.accent)
+                    if let c = dash.qrContent, !c.isEmpty {
+                        Text(c).font(.caption2.monospaced()).textSelection(.enabled)
+                    }
+                case 3:
+                    TextField("手机号", text: $dash.smsPhone).textFieldStyle(.roundedBorder).keyboardType(.phonePad)
+                    HStack {
+                        TextField("验证码", text: $dash.smsCode).textFieldStyle(.roundedBorder).keyboardType(.numberPad)
+                        Button("发送") { Task { await dash.sendXHXSms(tab: model.selectedTab, key: model.apiKey()) } }
+                            .buttonStyle(.bordered)
+                    }
+                    Button("验证码登录") { Task { await dash.verifyXHXSms(tab: model.selectedTab, key: model.apiKey()) } }
+                        .buttonStyle(.borderedProminent).tint(Gateway.accent)
+                default:
+                    TextField("手机号", text: $dash.passwordPhone).textFieldStyle(.roundedBorder).keyboardType(.phonePad)
+                    SecureField("密码", text: $dash.password).textFieldStyle(.roundedBorder)
+                    Button("密码登录") { Task { await dash.loginXHXPassword(tab: model.selectedTab, key: model.apiKey()) } }
+                        .buttonStyle(.borderedProminent).tint(Gateway.accent)
+                }
             }
             if let st = dash.loginStatus, !st.isEmpty {
                 Text(st).font(.caption).foregroundStyle(.secondary)
@@ -278,6 +309,10 @@ struct NativePanelView: View {
             HStack {
                 Text("任务中心").font(.headline)
                 Spacer()
+                if model.selectedTab == .workbuddy {
+                    Button("扫描全部") { Task { await dash.scanAllWB(key: model.apiKey()) } }.font(.caption)
+                    Button("运行队列") { Task { await dash.runQueueWB(key: model.apiKey()) } }.font(.caption)
+                }
                 Button("刷新") { Task { await dash.fetchTasks(tab: model.selectedTab, key: model.apiKey()) } }
                     .font(.caption)
             }
@@ -295,6 +330,8 @@ struct NativePanelView: View {
                                 Spacer()
                                 Text("可领 \(row.int("claimable")) · 已领 \(row.int("claimed"))")
                                     .font(.caption2).foregroundStyle(.secondary)
+                                Button("一键") { Task { await dash.autoWBTasks(uid: uid, key: model.apiKey()) } }
+                                    .font(.caption2).buttonStyle(.bordered)
                             }
                             if let err = row["error"] as? String, !err.isEmpty {
                                 Text(err).font(.caption2).foregroundStyle(.red)
@@ -538,6 +575,12 @@ final class NativeDashboardModel: ObservableObject {
     @Published var pointsXHX: [[String: Any]] = []
     @Published var tasksWB: [[String: Any]] = []
     @Published var tasksXHX: [[String: Any]] = []
+    @Published var raccoonLoginMode = 0
+    @Published var smsPhone = ""
+    @Published var smsCode = ""
+    @Published var passwordPhone = ""
+    @Published var password = ""
+    @Published var qrContent: String?
     private var loginTimer: Timer?
     @Published var error: String?
 
@@ -800,6 +843,81 @@ final class NativeDashboardModel: ObservableObject {
         let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/accounts/" + enc + "/points/claim", key: key,
                                     body: [:], timeout: 60)
         if c == 200 { await fetchTasks(tab: .xhx, key: key) } else { error = o["error"] as? String ?? "补领失败" }
+    }
+
+    @MainActor
+    func startXHXQR(tab: GatewayTab, key: String) async {
+        loginStatus = "正在获取二维码…"
+        let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/login/qr/start", key: key, body: [:])
+        guard c == 200, let id = o["id"] as? String else {
+            loginStatus = "获取二维码失败：" + ((o["error"] as? String) ?? "HTTP \(c)"); return
+        }
+        qrContent = o["content"] as? String
+        loginStatus = "请使用 App 扫码…"
+        loginTimer?.invalidate()
+        var tries = 0
+        loginTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+            guard let self else { return }
+            tries += 1
+            if tries > 90 { t.invalidate(); self.loginStatus = "扫码超时"; return }
+            Task {
+                let (code, obj) = await self.getJSONAsync(Gateway.xhxBase + "/panel/api/login/qr/poll?id=" + (id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? id), key: key)
+                if code == 200, (obj["done"] as? Bool) == true {
+                    t.invalidate(); self.loginStatus = "扫码成功，已入池"; self.qrContent = nil
+                    await self.refresh(tab: .xhx, key: key)
+                } else if code == 200, let st = obj["status"] as? String {
+                    self.loginStatus = st
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func sendXHXSms(tab: GatewayTab, key: String) async {
+        loginStatus = "正在发送验证码…"
+        let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/login/sms/send", key: key,
+                                    body: ["phone": smsPhone, "nation_code": "+86"], timeout: 30)
+        loginStatus = c == 200 ? "验证码已发送" : "发送失败：" + ((o["error"] as? String) ?? "HTTP \(c)")
+    }
+
+    @MainActor
+    func verifyXHXSms(tab: GatewayTab, key: String) async {
+        loginStatus = "正在登录…"
+        let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/login/sms/verify", key: key,
+                                    body: ["phone": smsPhone, "nation_code": "+86", "code": smsCode], timeout: 60)
+        if c == 200 { loginStatus = "登录成功"; await refresh(tab: .xhx, key: key) }
+        else { loginStatus = "登录失败：" + ((o["error"] as? String) ?? "HTTP \(c)") }
+    }
+
+    @MainActor
+    func loginXHXPassword(tab: GatewayTab, key: String) async {
+        loginStatus = "正在登录…"
+        let (c, o) = await postJSON(Gateway.xhxBase + "/panel/api/login/password", key: key,
+                                    body: ["phone": passwordPhone, "nation_code": "+86", "password": password], timeout: 60)
+        if c == 200 { loginStatus = "登录成功"; await refresh(tab: .xhx, key: key) }
+        else { loginStatus = "登录失败：" + ((o["error"] as? String) ?? "HTTP \(c)") }
+    }
+
+    @MainActor
+    func scanAllWB(key: String) async {
+        let (c, o) = await postJSON(Gateway.workbuddyBase + "/panel/api/tasks/scan_all", key: key, body: [:], timeout: 120)
+        error = c == 200 ? nil : (o["error"] as? String ?? "扫描失败")
+        await fetchTasks(tab: .workbuddy, key: key)
+    }
+
+    @MainActor
+    func runQueueWB(key: String) async {
+        let (c, o) = await postJSON(Gateway.workbuddyBase + "/panel/api/tasks/run_queue", key: key, body: [:], timeout: 300)
+        error = c == 200 ? nil : (o["error"] as? String ?? "队列执行失败")
+        await fetchTasks(tab: .workbuddy, key: key)
+    }
+
+    @MainActor
+    func autoWBTasks(uid: String, key: String) async {
+        let enc = uid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uid
+        let (c, o) = await postJSON(Gateway.workbuddyBase + "/panel/api/accounts/" + enc + "/tasks/auto_all", key: key, body: [:], timeout: 300)
+        if c != 200 { error = o["error"] as? String ?? "自动任务失败" }
+        await fetchTasks(tab: .workbuddy, key: key)
     }
 
     @MainActor
