@@ -2705,6 +2705,7 @@ if ($('btn-sms-send-manual')) $('btn-sms-send-manual').onclick = async e => {
     toast(err.message, 'err');
   } finally {
     btn.disabled = false;
+    btn.classList.remove('loading');
   }
 };
 if ($('btn-sms-login')) $('btn-sms-login').onclick = async e => {
@@ -3186,6 +3187,7 @@ if ($('btnBrowserReload')) $('btnBrowserReload').onclick = () => {
 if ($('btnRefresh')) $('btnRefresh').onclick = async () => {
   const btn = $('btnRefresh');
   btn.disabled = true;
+  btn.classList.add('loading');
   try {
     await loadOverview(true);
     if (view === 'models') await loadModels(true);

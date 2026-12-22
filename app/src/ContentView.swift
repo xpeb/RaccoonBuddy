@@ -8,12 +8,11 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             ZStack {
-                WebView(webView: model.wbWebView)
-                    .opacity(model.selectedTab == .workbuddy ? 1 : 0)
-                    .allowsHitTesting(model.selectedTab == .workbuddy)
-                WebView(webView: model.xhxWebView)
-                    .opacity(model.selectedTab == .xhx ? 1 : 0)
-                    .allowsHitTesting(model.selectedTab == .xhx)
+                if model.selectedTab == .workbuddy {
+                    WebView(webView: model.wbWebView)
+                } else {
+                    WebView(webView: model.xhxWebView)
+                }
             }
         }
         .background(Color(.systemBackground))
@@ -47,23 +46,6 @@ struct ContentView: View {
                     .lineLimit(1)
                     .onTapGesture { model.onStatusTap() }
                 Spacer(minLength: 8)
-                Button { model.onReload() } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 32, height: 32)
-                }
-                .buttonStyle(.plain)
-            }
-            HStack(spacing: 10) {
-                Picker("", selection: $model.selectedTab) {
-                    ForEach(GatewayTab.allCases) { tab in
-                        Text(tab.title).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 190)
-                .tint(Gateway.accent)
-                Spacer(minLength: 8)
                 Text("音频保活")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
@@ -71,6 +53,13 @@ struct ContentView: View {
                     .labelsHidden()
                     .tint(Gateway.accent)
             }
+            Picker("", selection: $model.selectedTab) {
+                ForEach(GatewayTab.allCases) { tab in
+                    Text(tab.title).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .tint(Gateway.accent)
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)

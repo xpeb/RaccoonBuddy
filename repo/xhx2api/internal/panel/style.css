@@ -73,12 +73,6 @@ code {
 .nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 550; }
 .nav a svg { width: 16px; height: 16px; flex: none; opacity: .9; }
 .nav a.on svg { opacity: 1; }
-.nav .nav-h {
-  margin: 12px 0 5px; padding: 0 11px;
-  font-size: 11px; font-weight: 600; letter-spacing: .06em;
-  color: var(--ink-3); list-style: none; user-select: none;
-}
-.nav .nav-h.first { margin-top: 0; }
 .nav .sig { padding: 12px 16px; border-top: 1px solid var(--line-soft); font-size: 11.5px; color: var(--ink-3); }
 .nav .sig .row { display: flex; align-items: center; gap: 7px; }
 .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
@@ -117,6 +111,11 @@ button.xs.danger { color: var(--ink-2); border-color: var(--line); background: n
 button.xs.danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
 select.xs { width: auto; padding: 3.5px 9px; font-size: 12.5px; border-radius: 6px; }
 button.icon { padding: 7px 9px; }
+.topbar a.icon { display: inline-flex; align-items: center; justify-content: center; padding: 7px 9px; color: var(--ink-2); text-decoration: none; border-radius: 7px; border: 1px solid transparent; }
+.topbar a.icon:hover { border-color: var(--accent); color: var(--ink); }
+.ico-refresh { display: block; }
+button.icon.loading .ico-refresh { animation: rb-spin .8s linear infinite; }
+@keyframes rb-spin { to { transform: rotate(360deg); } }
 input, select, textarea {
   font: inherit; color: var(--ink); background: var(--surface-2);
   border: 1px solid var(--line); border-radius: 7px; padding: 7px 11px; width: 100%;

@@ -42,8 +42,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          TAG="v1.0"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" app/build/RaccoonBuddy.ipa \
-            --title "RaccoonBuddy $TAG" \
-            --notes "Automated IPA build from ${GITHUB_SHA}" \
+            --title "RaccoonBuddy 1.0" \
+            --notes "RaccoonBuddy 1.0 (SwiftUI, Xcode 27 / iOS 27 SDK)" \
             --target "${GITHUB_SHA}"

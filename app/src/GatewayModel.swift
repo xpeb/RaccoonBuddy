@@ -41,6 +41,14 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private var captchaTimer: Timer?
     private var captchaChecking = false
     private var keepAliveStarted = false
+    private var pendingUnload: DispatchWorkItem?
+    private static let processPool = WKProcessPool()
+    private lazy var probeSession: URLSession = {
+        let sc = URLSessionConfiguration.ephemeral
+        sc.timeoutIntervalForRequest = 2
+        sc.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: sc)
+    }()
 
     override init() {
         let d = UserDefaults.standard
@@ -70,6 +78,8 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         cfg.defaultWebpagePreferences.allowsContentJavaScript = true
         cfg.allowsInlineMediaPlayback = true
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = true
+        cfg.processPool = Self.processPool
+        cfg.dataDetectorTypes = []
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.isOpaque = true
         wv.backgroundColor = Gateway.accentUIColor
@@ -124,20 +134,15 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     }
 
     private func probe(_ urlString: String, requireOK: Bool, done: @escaping (Bool) -> Void) {
-        let sc = URLSessionConfiguration.ephemeral
-        sc.timeoutIntervalForRequest = 2
-        sc.requestCachePolicy = .reloadIgnoringLocalCacheData
-        let session = URLSession(configuration: sc)
         guard let url = URL(string: urlString) else { done(false); return }
         let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 2)
-        session.dataTask(with: req) { _, resp, err in
+        probeSession.dataTask(with: req) { _, resp, err in
             if requireOK {
                 let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
                 done(err == nil && status == 200)
             } else {
                 done(err == nil && resp != nil)
             }
-            session.finishTasksAndInvalidate()
         }.resume()
     }
 
@@ -170,8 +175,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
                         self.injectAPIKey()
                         self.failed = false
                         self.refreshStatus()
-                        if !self.wbLoaded { self.loadTab(.workbuddy) }
-                        if self.xhxReady && !self.xhxLoaded { self.loadTab(.xhx) }
+                        if self.selectedTab == .workbuddy && !self.wbLoaded { self.loadTab(.workbuddy) }
                     }
                     done()
                 }
@@ -185,8 +189,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
                         self.xhxReady = true
                         self.failed = false
                         self.refreshStatus()
-                        if !self.xhxLoaded { self.loadTab(.xhx) }
-                        if self.wbReady && !self.wbLoaded { self.loadTab(.workbuddy) }
+                        if self.selectedTab == .xhx && !self.xhxLoaded { self.loadTab(.xhx) }
                         self.startCaptchaWatcher()
                     }
                     done()
@@ -263,6 +266,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     }
 
     func onTabChange(_ tab: GatewayTab) {
+        pendingUnload?.cancel()
         let ready = tab == .workbuddy ? wbReady : xhxReady
         let loaded = tab == .workbuddy ? wbLoaded : xhxLoaded
         if ready {
@@ -270,6 +274,23 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         } else {
             startPolling()
         }
+        // 后台标签页闲置 45 秒后卸载页面，降低常驻内存；切回时自动重载。
+        let other: GatewayTab = tab == .workbuddy ? .xhx : .workbuddy
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.selectedTab == tab else { return }
+            self.unloadTab(other)
+        }
+        pendingUnload = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: work)
+    }
+
+    private func unloadTab(_ tab: GatewayTab) {
+        let loaded = tab == .workbuddy ? wbLoaded : xhxLoaded
+        guard loaded else { return }
+        let wv = tab == .workbuddy ? wbWebView! : xhxWebView!
+        wv.stopLoading()
+        wv.loadHTMLString("", baseURL: nil)
+        if tab == .workbuddy { wbLoaded = false } else { xhxLoaded = false }
     }
 
     func onReload() {
