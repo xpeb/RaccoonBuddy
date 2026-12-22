@@ -295,6 +295,14 @@ struct NativePanelView: View {
         }
     }
 
+    private func batchButton(_ title: String, _ path: String) -> some View {
+        Button(title) {
+            Task { await dash.batch(path, tab: model.selectedTab, key: model.apiKey()) }
+        }
+        .font(.caption.weight(.medium))
+        .buttonStyle(.bordered)
+    }
+
     private func taskSubtitle(_ t: [String: Any]) -> String {
         let cur = t.int("current")
         let target = t.int("target")
@@ -466,6 +474,11 @@ struct NativePanelView: View {
                 Spacer()
                 Text("\(list.count) 个账号").font(.caption).foregroundStyle(.secondary)
             }
+            HStack(spacing: 6) {
+                batchButton("全部签到", "checkin_all")
+                batchButton("全部余额", "balance_all")
+                batchButton("全部保活", "keepalive_all")
+            }
             if list.isEmpty {
                 Text("暂无账号").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 20)
             } else {
@@ -483,7 +496,7 @@ struct NativePanelView: View {
         let total = a.int("credits_total")
         let disabled = a.bool("disabled")
         let paused = a.bool("paused")
-        let cooling = a.bool("cooling") || a.bool("cooling_down")
+        let cooling = a.bool("cooling") || a.bool("cooling_down") || !((a["cooldown_kind"] as? String) ?? "").isEmpty
         let statusText = disabled ? "已禁用" : (cooling ? "冷却中" : (paused ? "已暂停" : "可用"))
         let statusColor: Color = disabled ? .red : (cooling ? .orange : (paused ? .orange : .green))
         return VStack(alignment: .leading, spacing: 6) {
@@ -806,6 +819,13 @@ final class NativeDashboardModel: ObservableObject {
             let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             return (code, obj)
         } catch { return (0, ["error": error.localizedDescription]) }
+    }
+
+    @MainActor
+    func batch(_ path: String, tab: GatewayTab, key: String) async {
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        let (c, o) = await postJSON(base + "/panel/api/" + path, key: key, body: [:], timeout: 300)
+        if c == 200 { await refresh(tab: tab, key: key) } else { error = o["error"] as? String ?? "批量操作失败" }
     }
 
     @MainActor
