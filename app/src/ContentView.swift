@@ -8,12 +8,14 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             ZStack {
-                if model.selectedTab == .workbuddy {
-                    WebView(webView: model.wbWebView)
-                } else {
-                    WebView(webView: model.xhxWebView)
-                }
+                WebView(webView: model.wbWebView)
+                    .opacity(model.selectedTab == .workbuddy ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .workbuddy)
+                WebView(webView: model.xhxWebView)
+                    .opacity(model.selectedTab == .xhx ? 1 : 0)
+                    .allowsHitTesting(model.selectedTab == .xhx)
             }
+            .transaction { $0.animation = nil }
         }
         .background(Color(.systemBackground))
         .onAppear { model.onAppear() }

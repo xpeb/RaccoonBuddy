@@ -3198,6 +3198,7 @@ if ($('btnRefresh')) $('btnRefresh').onclick = async () => {
     if (view === 'logs') { await Promise.all([loadLogs(true), loadRequests(true)]); }
   } finally {
     btn.disabled = false;
+    btn.classList.remove('loading');
   }
 };
 function refreshVisible() {

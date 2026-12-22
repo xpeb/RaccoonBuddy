@@ -212,7 +212,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
             return
         }
         if wbReady && xhxReady {
-            statusText = "统一网关运行中 · :\(Gateway.gatewayPort)"
+            statusText = "网关运行中 · 127.0.0.1:\(Gateway.gatewayPort)"
             statusColor = .green
         } else if wbReady {
             statusText = "WorkBuddy 就绪 · Raccoon 启动中…"
@@ -258,14 +258,14 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         } else {
             startPolling()
         }
-        // 后台标签页闲置 45 秒后卸载页面，降低常驻内存；切回时自动重载。
+        // 后台标签页闲置 120 秒后卸载页面，降低常驻内存；切回时自动重载。
         let other: GatewayTab = tab == .workbuddy ? .xhx : .workbuddy
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.selectedTab == tab else { return }
             self.unloadTab(other)
         }
         pendingUnload = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120, execute: work)
     }
 
     private func unloadTab(_ tab: GatewayTab) {
