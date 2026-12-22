@@ -15,7 +15,9 @@ struct NativePanelView: View {
                 Picker("", selection: $section) {
                     Text("账号池").tag(0)
                     Text("模型").tag(1)
-                    Text("日志").tag(2)
+                    Text("用量").tag(2)
+                    Text("日志").tag(3)
+                    Text("配置").tag(4)
                 }
                 .pickerStyle(.segmented)
                 if let err = dash.error {
@@ -26,7 +28,9 @@ struct NativePanelView: View {
                 }
                 switch section {
                 case 1: modelsSection
-                case 2: logsSection
+                case 2: usageSection
+                case 3: logsSection
+                case 4: configSection
                 default:
                     summary
                     accounts
@@ -111,6 +115,81 @@ struct NativePanelView: View {
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
                 }
             }
+        }
+    }
+
+    private var usageSection: some View {
+        let t = dash.usageTotals(tab: model.selectedTab)
+        let models = dash.usageModels(tab: model.selectedTab)
+        return VStack(alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                usageCard("请求数", t["requests"])
+                usageCard("Token 总量", t["total_tokens"])
+                usageCard("失败数", t["failures"] ?? t["errors"])
+                usageCard("积分消耗", t["credits"])
+            }
+            Text("按模型").font(.headline)
+            if models.isEmpty {
+                Text("暂无用量数据").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(models.enumerated()), id: \.offset) { _, m in
+                    HStack {
+                        Text((m["model"] as? String) ?? (m["id"] as? String) ?? "-")
+                            .font(.caption.monospaced()).lineLimit(1)
+                        Spacer()
+                        Text("请求 \(m.int("requests")) · Token \(m.int("total_tokens"))")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+        }
+    }
+
+    private func usageCard(_ title: String, _ value: Any?) -> some View {
+        let text: String = {
+            if let n = value as? NSNumber { return n.stringValue }
+            if let s = value as? String { return s }
+            return "—"
+        }()
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(text).font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var configSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("配置").font(.headline)
+                Spacer()
+                Button("重新加载") { Task { await dash.fetchConfig(tab: model.selectedTab, key: model.apiKey()) } }
+                    .font(.caption)
+            }
+            if let path = dash.configPath, !path.isEmpty {
+                Text(path).font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+            }
+            TextEditor(text: Binding(get: { dash.configText }, set: { dash.configText = $0 }))
+                .font(.caption.monospaced())
+                .frame(minHeight: 360)
+                .padding(6)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            Button {
+                Task {
+                    let msg = await dash.saveConfig(tab: model.selectedTab, key: model.apiKey())
+                    notice = msg
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { notice = nil }
+                }
+            } label: {
+                Text("保存配置").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Gateway.accent)
         }
     }
 
@@ -262,6 +341,10 @@ final class NativeDashboardModel: ObservableObject {
     @Published var xhxData: [String: Any] = [:]
     @Published var models: [[String: Any]] = []
     @Published var logs: [LogItem] = []
+    @Published var usageWB: [String: Any] = [:]
+    @Published var usageXHX: [String: Any] = [:]
+    @Published var configText = ""
+    @Published var configPath: String?
     @Published var error: String?
 
     private var timer: Timer?
@@ -285,7 +368,9 @@ final class NativeDashboardModel: ObservableObject {
     func loadSection(_ section: Int, tab: GatewayTab, key: String) {
         Task {
             if section == 1 { await fetchModels(tab: tab, key: key) }
-            if section == 2 { await fetchLogs(tab: tab, key: key) }
+            if section == 2 { await fetchUsage(tab: tab, key: key) }
+            if section == 3 { await fetchLogs(tab: tab, key: key) }
+            if section == 4 { await fetchConfig(tab: tab, key: key) }
         }
     }
 
@@ -298,6 +383,74 @@ final class NativeDashboardModel: ObservableObject {
             error = nil
         } else if let e = obj["error"] as? String {
             error = e
+        }
+    }
+
+    @MainActor
+    func fetchUsage(tab: GatewayTab, key: String) async {
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        let obj = await getJSON(base + "/panel/api/usage", key: key)
+        if tab == .workbuddy { usageWB = obj } else { usageXHX = obj }
+        error = obj["error"] as? String
+    }
+
+    func usageTotals(tab: GatewayTab) -> [String: Any] {
+        if tab == .workbuddy {
+            return (usageWB["totals"] as? [String: Any]) ?? [:]
+        }
+        return (usageXHX["lifetime"] as? [String: Any]) ?? [:]
+    }
+
+    func usageModels(tab: GatewayTab) -> [[String: Any]] {
+        if tab == .workbuddy {
+            let raw = (usageWB["by_model"] as? [[String: Any]]) ?? []
+            return raw.map { item in
+                var m: [String: Any] = ["model": item["key"] ?? item["name"] ?? "-"]
+                if let agg = item["agg"] as? [String: Any] {
+                    m["requests"] = agg["requests"]
+                    m["total_tokens"] = agg["total_tokens"]
+                }
+                return m
+            }
+        }
+        return (usageXHX["models"] as? [[String: Any]]) ?? []
+    }
+
+    @MainActor
+    func fetchConfig(tab: GatewayTab, key: String) async {
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        let obj = await getJSON(base + "/panel/api/config", key: key)
+        if let err = obj["error"] as? String { error = err; return }
+        configPath = obj["path"] as? String
+        if let cfg = obj["config"] {
+            if let data = try? JSONSerialization.data(withJSONObject: cfg, options: [.prettyPrinted, .sortedKeys]),
+               let text = String(data: data, encoding: .utf8) {
+                configText = text
+            }
+        }
+        error = nil
+    }
+
+    @MainActor
+    func saveConfig(tab: GatewayTab, key: String) async -> String {
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        guard let url = URL(string: base + "/panel/api/config") else { return "保存失败：无效地址" }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !key.isEmpty { req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        req.httpBody = configText.data(using: .utf8)
+        do {
+            let (data, resp) = try await session.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            if code == 200 {
+                let restart = (obj["restart_required"] as? [Any])?.count ?? 0
+                return restart > 0 ? "配置已保存（\(restart) 项需重启生效）" : "配置已保存"
+            }
+            return "保存失败：" + ((obj["error"] as? String) ?? "HTTP \(code)")
+        } catch {
+            return "保存失败：\(error.localizedDescription)"
         }
     }
 
