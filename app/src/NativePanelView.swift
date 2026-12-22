@@ -5,6 +5,8 @@ import SwiftUI
 struct NativePanelView: View {
     @ObservedObject var model: GatewayModel
     @StateObject private var dash = NativeDashboardModel()
+    @State private var confirm: ConfirmAction?
+    @State private var notice: String?
 
     var body: some View {
         ScrollView {
@@ -26,6 +28,34 @@ struct NativePanelView: View {
         .onDisappear { dash.stop() }
         .onChange(of: model.selectedTab) { _, tab in
             dash.start(tab: tab, key: model.apiKey())
+        }
+        .confirmationDialog(confirm?.title ?? "", isPresented: Binding(
+            get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { c in
+            Button(c.confirmTitle, role: .destructive) {
+                let uid = c.uid, action = c.action
+                confirm = nil
+                Task { await run(action, uid: uid) }
+            }
+            Button("取消", role: .cancel) { confirm = nil }
+        }
+        .overlay(alignment: .bottom) {
+            if let notice {
+                Text(notice)
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(Color(.label).opacity(0.88), in: Capsule())
+                    .foregroundStyle(Color(.systemBackground))
+                    .padding(.bottom, 16)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private func run(_ action: AccountAction, uid: String) async {
+        let msg = await dash.perform(action, uid: uid, tab: model.selectedTab, key: model.apiKey())
+        notice = msg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            if notice == msg { notice = nil }
         }
     }
 
@@ -97,9 +127,48 @@ struct NativePanelView: View {
                 Text("失败 \(a.int("err_total") > 0 ? a.int("err_total") : a.int("fail"))")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            HStack(spacing: 6) {
+                if !a.bool("api_key") {
+                    actionButton("签到", .checkin, uid: uid, disabled: disabled)
+                }
+                actionButton("余额", .balance, uid: uid, disabled: disabled)
+                if paused {
+                    actionButton("恢复", .resume, uid: uid, disabled: disabled)
+                } else {
+                    actionButton("暂停", .pause, uid: uid, disabled: disabled)
+                }
+                if disabled || cooling {
+                    actionButton("解冻", .revive, uid: uid, disabled: false)
+                } else {
+                    actionButton("禁用", .disable, uid: uid, disabled: false, destructive: true)
+                }
+                Spacer(minLength: 0)
+                actionButton("移除", .remove, uid: uid, disabled: false, destructive: true)
+            }
         }
         .padding(12)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    @ViewBuilder
+    private func actionButton(_ title: String, _ action: AccountAction, uid: String,
+                              disabled: Bool, destructive: Bool = false) -> some View {
+        Button {
+            if action == .remove || action == .disable {
+                confirm = ConfirmAction(uid: uid, action: action)
+            } else {
+                Task { await run(action, uid: uid) }
+            }
+        } label: {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 9).padding(.vertical, 5)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 7))
+                .foregroundStyle(destructive ? .red : .primary)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
     }
 
     private func tag(_ s: String) -> some View {
@@ -118,7 +187,7 @@ final class NativeDashboardModel: ObservableObject {
     private var timer: Timer?
     private var tab: GatewayTab = .workbuddy
     private var key = ""
-    private let session: URLSession = {
+    let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 5
         return URLSession(configuration: c)
@@ -196,5 +265,47 @@ extension Dictionary where Key == String, Value == Any {
         if let n = self[key] as? NSNumber { return n.boolValue }
         if let s = self[key] as? String { return s == "true" || s == "1" }
         return false
+    }
+}
+
+
+enum AccountAction: String {
+    case checkin, balance, pause, resume, disable, revive, remove
+}
+
+struct ConfirmAction: Identifiable {
+    let id = UUID()
+    let uid: String
+    let action: AccountAction
+    var title: String {
+        action == .remove ? "确认移除该账号？将删除本地凭证，不可恢复。" : "确认禁用该账号？"
+    }
+    var confirmTitle: String { action == .remove ? "移除" : "禁用" }
+}
+
+extension NativeDashboardModel {
+    @MainActor
+    func perform(_ action: AccountAction, uid: String, tab: GatewayTab, key: String) async -> String {
+        let encoded = uid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uid
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        guard let url = URL(string: base + "/panel/api/accounts/" + encoded + "/" + action.rawValue) else {
+            return "操作失败：无效地址"
+        }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !key.isEmpty { req.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        do {
+            let (data, resp) = try await session.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            if code == 200 {
+                await refresh(tab: tab, key: key)
+                return (obj["message"] as? String) ?? "操作成功"
+            }
+            return "操作失败：" + ((obj["error"] as? String) ?? "HTTP \(code)")
+        } catch {
+            return "操作失败：\(error.localizedDescription)"
+        }
     }
 }
