@@ -264,6 +264,15 @@ struct NativePanelView: View {
         }
     }
 
+    private func taskSubtitle(_ t: [String: Any]) -> String {
+        let cur = t.int("current")
+        let target = t.int("target")
+        let credit = (t["credit"] as? NSNumber)?.intValue ?? 0
+        var s = "进度 \(cur)/\(target)"
+        if credit > 0 { s += " · +\(credit) 积分" }
+        return s
+    }
+
     private var tasksSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -296,7 +305,7 @@ struct NativePanelView: View {
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text((t["title"] as? String) ?? (t["task_code"] as? String) ?? "-")
                                                 .font(.caption.weight(.medium)).lineLimit(1)
-                                            Text("进度 \(t.int("current"))/\(t.int("target"))" + ((t["credit"] as? NSNumber).map { " · +$0 积分" } ?? ""))
+                                            Text(taskSubtitle(t))
                                                 .font(.caption2).foregroundStyle(.secondary)
                                         }
                                         Spacer()
