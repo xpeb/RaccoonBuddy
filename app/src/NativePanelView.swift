@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import CoreImage.CIFilterBuiltins
 
 /// 原生 SwiftUI 面板（方案三第一步）：账号池总览，直接读两个网关的 /panel/api/overview。
 /// 其余高级页面（配置、日志、模型等）可点右上角按钮切到完整网页面板。
@@ -21,6 +23,7 @@ struct NativePanelView: View {
                     Text("添加").tag(5)
                     Text("积分").tag(6)
                     Text("任务").tag(7)
+                    Text("请求").tag(8)
                 }
                 .pickerStyle(.segmented)
                 if let err = dash.error {
@@ -37,6 +40,7 @@ struct NativePanelView: View {
                 case 5: addSection
                 case 6: pointsSection
                 case 7: tasksSection
+                case 8: requestsSection
                 default:
                     summary
                     accounts
@@ -91,6 +95,7 @@ struct NativePanelView: View {
             HStack {
                 Text("模型").font(.headline)
                 Spacer()
+                Button("刷新") { Task { await dash.refreshModels(tab: model.selectedTab, key: model.apiKey()) } }.font(.caption)
                 Text("\(list.count) 个模型").font(.caption).foregroundStyle(.secondary)
             }
             if list.isEmpty {
@@ -128,6 +133,18 @@ struct NativePanelView: View {
         let t = dash.usageTotals(tab: model.selectedTab)
         let models = dash.usageModels(tab: model.selectedTab)
         return VStack(alignment: .leading, spacing: 10) {
+            if model.selectedTab == .workbuddy {
+                Picker("", selection: $dash.usageHours) {
+                    Text("1小时").tag(1)
+                    Text("24小时").tag(24)
+                    Text("7天").tag(168)
+                    Text("30天").tag(720)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: dash.usageHours) { _, h in
+                    Task { await dash.fetchUsage(tab: .workbuddy, key: model.apiKey(), hours: h) }
+                }
+            }
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 usageCard("请求数", t["requests"])
                 usageCard("Token 总量", t["total_tokens"])
@@ -239,6 +256,11 @@ struct NativePanelView: View {
                     Button("开始扫码登录") { Task { await dash.startXHXQR(tab: model.selectedTab, key: model.apiKey()) } }
                         .buttonStyle(.borderedProminent).tint(Gateway.accent)
                     if let c = dash.qrContent, !c.isEmpty {
+                        if let img = qrImage(c) {
+                            Image(uiImage: img).interpolation(.none).resizable().scaledToFit()
+                                .frame(width: 200, height: 200)
+                                .padding(6).background(Color.white, in: RoundedRectangle(cornerRadius: 10))
+                        }
                         Text(c).font(.caption2.monospaced()).textSelection(.enabled)
                     }
                 case 3:
@@ -284,6 +306,13 @@ struct NativePanelView: View {
                             Text(err).font(.caption2).foregroundStyle(.red)
                         } else if let packs = a["packages"] as? [[String: Any]] {
                             Text("\(packs.count) 个积分包").font(.caption2).foregroundStyle(.secondary)
+                            ForEach(Array(packs.enumerated()), id: \.offset) { _, p in
+                                HStack {
+                                    Text((p["name"] as? String) ?? "积分包").font(.caption2).lineLimit(1)
+                                    Spacer()
+                                    Text("剩 \(p.int("remain")) / \(p.int("size"))").font(.caption2).foregroundStyle(.secondary)
+                                }
+                            }
                         } else {
                             Text("已获取积分体检数据").font(.caption2).foregroundStyle(.secondary)
                         }
@@ -416,6 +445,50 @@ struct NativePanelView: View {
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
                     }
+                }
+            }
+        }
+    }
+
+    private func qrImage(_ text: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        let ctx = CIContext()
+        guard let cg = ctx.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+
+    private var requestsSection: some View {
+        let list = dash.requestLogs
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("请求记录").font(.headline)
+                Spacer()
+                Button("刷新") { Task { await dash.fetchRequests(tab: model.selectedTab, key: model.apiKey()) } }.font(.caption)
+                Text("\(list.count) 条").font(.caption).foregroundStyle(.secondary)
+            }
+            if list.isEmpty {
+                Text("暂无请求记录").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 20)
+            } else {
+                ForEach(list) { item in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(item.model.isEmpty ? item.path : item.model).font(.caption.monospaced().weight(.medium)).lineLimit(1)
+                            Spacer()
+                            Text("\(item.status)").font(.caption2.weight(.semibold))
+                                .foregroundStyle(item.status >= 200 && item.status < 400 ? .green : .red)
+                        }
+                        HStack(spacing: 8) {
+                            Text(item.time).font(.caption2).foregroundStyle(.secondary)
+                            Text("\(item.durationMs)ms").font(.caption2).foregroundStyle(.secondary)
+                            if item.tokens > 0 { Text("\(item.tokens) tok").font(.caption2).foregroundStyle(.secondary) }
+                        }
+                    }
+                    .padding(9).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 9))
                 }
             }
         }
@@ -594,6 +667,8 @@ final class NativeDashboardModel: ObservableObject {
     @Published var passwordPhone = ""
     @Published var password = ""
     @Published var qrContent: String?
+    @Published var usageHours = 24
+    @Published var requestLogs: [RequestItem] = []
     private var loginTimer: Timer?
     @Published var error: String?
 
@@ -623,6 +698,7 @@ final class NativeDashboardModel: ObservableObject {
             if section == 4 { await fetchConfig(tab: tab, key: key) }
             if section == 6 { await fetchPoints(tab: tab, key: key) }
             if section == 7 { await fetchTasks(tab: tab, key: key) }
+            if section == 8 { await fetchRequests(tab: tab, key: key) }
         }
     }
 
@@ -639,9 +715,11 @@ final class NativeDashboardModel: ObservableObject {
     }
 
     @MainActor
-    func fetchUsage(tab: GatewayTab, key: String) async {
+    func fetchUsage(tab: GatewayTab, key: String, hours: Int? = nil) async {
         let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
-        let obj = await getJSON(base + "/panel/api/usage", key: key)
+        var path = "/panel/api/usage"
+        if tab == .workbuddy { path += "?hours=\(hours ?? usageHours)" }
+        let obj = await getJSON(base + path, key: key)
         if tab == .workbuddy { usageWB = obj } else { usageXHX = obj }
         error = obj["error"] as? String
     }
@@ -941,6 +1019,34 @@ final class NativeDashboardModel: ObservableObject {
     }
 
     @MainActor
+    func refreshModels(tab: GatewayTab, key: String) async {
+        if tab == .workbuddy {
+            let obj = await getJSON(Gateway.workbuddyBase + "/panel/api/models?refresh=1", key: key)
+            if let arr = obj["models"] as? [[String: Any]] { models = arr; error = nil } else { error = obj["error"] as? String }
+        } else {
+            _ = await postJSON(Gateway.xhxBase + "/panel/api/models/refresh", key: key, body: [:], timeout: 60)
+            await fetchModels(tab: .xhx, key: key)
+        }
+    }
+
+    @MainActor
+    func fetchRequests(tab: GatewayTab, key: String) async {
+        let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
+        let path = tab == .workbuddy ? "/panel/api/request_logs?limit=100" : "/panel/api/requests?limit=100"
+        let obj = await getJSON(base + path, key: key)
+        let arr = (obj["events"] as? [[String: Any]]) ?? (obj["requests"] as? [[String: Any]]) ?? []
+        requestLogs = arr.map { e in
+            RequestItem(time: String((e["time"] as? String ?? "").suffix(8).prefix(5)),
+                        path: e["path"] as? String ?? "",
+                        model: e["model"] as? String ?? "",
+                        status: e.int("status"),
+                        durationMs: e.int("duration_ms"),
+                        tokens: e.int("total_tokens"))
+        }
+        error = obj["error"] as? String
+    }
+
+    @MainActor
     func fetchLogs(tab: GatewayTab, key: String) async {
         let base = tab == .workbuddy ? Gateway.workbuddyBase : Gateway.xhxBase
         let obj = await getJSON(base + "/panel/api/logs", key: key)
@@ -1039,6 +1145,16 @@ extension Dictionary where Key == String, Value == Any {
     }
 }
 
+
+struct RequestItem: Identifiable {
+    let id = UUID()
+    let time: String
+    let path: String
+    let model: String
+    let status: Int
+    let durationMs: Int
+    let tokens: Int
+}
 
 struct LogItem: Identifiable {
     let id = UUID()
