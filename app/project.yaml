@@ -9,10 +9,8 @@ build: "1"
 min_ios: "27.0"
 sdk: /root/.ios-sdk/iPhoneOS27.0.sdk
 language: swift
-sources: [src/*.swift]
 frameworks: [UIKit, Foundation, WebKit, AVFoundation]
 libs: ["lib/libwb2api.a"]
-resources: [assets_out/Assets.car]
 ldflags: ["-lresolv", "-Wl,-x", "-Wl,-dead_strip"]
 swift_version: "5"
 swift_optimize: true
@@ -25,7 +23,6 @@ info:
   CFBundleIconName: AppIcon
   UIBackgroundModes: [audio]
   UIFileSharingEnabled: true
-  LSSupportsOpeningDocumentsInPlace: true
   NSAppTransportSecurity:
     NSAllowsArbitraryLoads: true
     NSAllowsLocalNetworking: true
