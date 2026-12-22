@@ -5,12 +5,12 @@ name: RaccoonBuddy
 display_name: RaccoonBuddy
 bundle_id: com.minis.raccoonbuddy
 version: "1.0"
-build: "23"
+build: "24"
 min_ios: "17.0"
-sdk: /root/.ios-sdk/iPhoneOS27.1.sdk
+sdk: /root/.ios-sdk/iPhoneOS26.5.sdk
 language: swift
 sources: [src/*.swift]
-frameworks: [UIKit, Foundation, WebKit, AVFoundation, AudioToolbox, Security, CoreGraphics]
+frameworks: [UIKit, Foundation, WebKit, AVFoundation]
 libs: ["lib/libwb2api.a"]
 resources: [assets_out/Assets.car]
 ldflags: ["-lresolv", "-Wl,-x", "-Wl,-dead_strip"]

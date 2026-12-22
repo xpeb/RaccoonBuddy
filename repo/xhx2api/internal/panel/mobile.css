@@ -192,7 +192,7 @@
   #logBox { padding: 10px; max-height: 60vh; font-size: 11px; }
 
   /* 6. 长不可断字符串兜底 */
-  .box > header h3, .brand .sub, .nav .sig, .dlg header h3, .dlg header .hint,
+  .box > header h3, .nav .sig, .dlg header h3, .dlg header .hint,
   .hint, .note, .state { min-width: 0; overflow-wrap: anywhere; }
   .who .nm, .who .id { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
   .tag { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

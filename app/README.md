@@ -82,3 +82,11 @@ sh /var/minis/workspace/build-all.sh   # Go ios c-archive → Assets.car → Swi
 - 统一配色：WorkBuddy / Raccoon 面板统一为 RaccoonBuddy 蓝（深色 `#60a5fa` / 实心 `#2563eb`，浅色 `#2563eb`）与同一套石墨中性色；App 主题色改为 `#2563EB`，统一面板壳同步配色。
 - 去掉两个面板侧栏顶部的品牌块（WorkBuddy2API / Raccoon 网关 logo 标题区）。
 - WorkBuddy 侧栏底部版本行改为 `v1.29.0`（去掉「本地内存」），构建注入版本号改为 `1.29.0`。
+
+
+## build 24：全量代码审查与清理
+
+- 移除两个面板侧栏品牌块后残留的 `.brand` CSS、`navSub`/`navRedis` 死代码引用。
+- 补齐 `tools/profile.py`（`mk.py` p12 签名路径依赖，之前缺失）。
+- SDK 路径从缺失的 iPhoneOS27.1 更新为 iPhoneOS26.5；精简未使用的 Security/CoreGraphics/AudioToolbox framework 配置。
+- 统一版本号与构建脚本，移除无效/过期配置。

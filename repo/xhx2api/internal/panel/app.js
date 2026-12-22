@@ -910,7 +910,6 @@ async function loadOverview(quiet, metricsOnly) {
         : '会话粘性未启用';
     }
     markZeroStats();
-    if ($('navSub')) $('navSub').textContent = 'xiaohuanxiong.com';
     if ($('navVer')) {
       // version.String() 从 v0.1.x 起已带 v 前缀；前端别再拼一个，否则面板显示 vv0.1.74。
       const ver = String(d.version || '').trim();

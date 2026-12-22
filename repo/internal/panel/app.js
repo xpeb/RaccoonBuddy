@@ -644,9 +644,7 @@ async function loadOverview(quiet, force) {
   const totSum = (d.accounts || []).reduce((a, s) => a + (s.credits_total || 0), 0);
   $('sCredits').textContent = totSum > 0 ? remSum + ' / ' + totSum : remSum;
     $('sSticky').textContent = d.sticky_sessions;
-    if ($('navSub')) $('navSub').textContent = 'v' + d.version;
     if ($('navVer')) $('navVer').textContent = 'v' + d.version;
-    if ($('navRedis')) $('navRedis').textContent = d.redis_mode === 'upstash' ? 'Redis 镜像' : '本地内存';
     if ($('navState')) $('navState').textContent = d.healthy > 0 ? '服务正常' : (d.total ? '无可用账号' : '待添加账号');
     renderUpdate(d.update);
     const p = $('navPulse');

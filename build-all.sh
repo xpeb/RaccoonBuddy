@@ -1,8 +1,8 @@
 #!/bin/sh
-# 一键重建（Swift + iPhoneOS27.1 SDK）：Go 网关 → iOS c-archive → 图标 Assets.car → Swift App(IPA)
+# 一键重建（Swift + iPhoneOS26.5 SDK）：Go 网关 → iOS c-archive → 图标 Assets.car → Swift App(IPA)
 set -e
 ROOT=/var/minis/workspace
-SDK=/root/.ios-sdk/iPhoneOS27.1.sdk
+SDK=/root/.ios-sdk/iPhoneOS26.5.sdk
 export GOPATH=/root/go GOCACHE=/root/.cache/go-build GOPROXY=https://goproxy.cn,direct GOFLAGS=-mod=mod
 cd "$ROOT/repo"
 CC="clang -target arm64-apple-ios17.0 -isysroot $SDK" GOOS=ios GOARCH=arm64 CGO_ENABLED=1 \

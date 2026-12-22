@@ -317,7 +317,7 @@
   .box > header h3, .qgroup header .nm, .qrow .name .t,
   .vc .hd .nm, .vc-acct .nm, .vc .ft code, .vc .meta,
   .pk-card .nm, .pk-card .realm, .pk-legend span, .pk-expiry-legend span,
-  .brand .sub, .nav .sig, .dlg header h3, .dlg header .hint,
+  .nav .sig, .dlg header h3, .dlg header .hint,
   .hint, .note, .state {
     min-width: 0; overflow-wrap: anywhere;
   }

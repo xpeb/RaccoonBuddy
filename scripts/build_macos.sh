@@ -43,8 +43,7 @@ mkdir -p "$APP"
   app/src/AudioKeepAlive.swift \
   -L app/lib -lwb2api \
   -framework UIKit -framework Foundation -framework WebKit \
-  -framework AVFoundation -framework AudioToolbox \
-  -framework Security -framework CoreGraphics \
+  -framework AVFoundation \
   -lresolv -Xlinker -dead_strip \
   -o "$APP/RaccoonBuddy"
 
