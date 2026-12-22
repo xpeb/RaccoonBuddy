@@ -15,7 +15,7 @@ struct DualWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> Container {
         let c = Container()
-        c.backgroundColor = Gateway.accentUIColor
+        c.backgroundColor = Gateway.panelBackgroundUIColor
         for wv in [wbWebView, xhxWebView] {
             wv.translatesAutoresizingMaskIntoConstraints = false
             c.addSubview(wv)

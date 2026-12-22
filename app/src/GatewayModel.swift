@@ -79,8 +79,8 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         cfg.dataDetectorTypes = []
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.isOpaque = true
-        wv.backgroundColor = Gateway.accentUIColor
-        wv.scrollView.backgroundColor = Gateway.accentUIColor
+        wv.backgroundColor = Gateway.panelBackgroundUIColor
+        wv.scrollView.backgroundColor = Gateway.panelBackgroundUIColor
         wv.navigationDelegate = self
         wv.uiDelegate = self
         wv.allowsLinkPreview = false
@@ -173,6 +173,7 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         failed = false
         refreshStatus()
         if selectedTab == .workbuddy && !wbLoaded { loadTab(.workbuddy) }
+        preloadOtherIfReady()
     }
 
     private func onXhxReady() {
@@ -180,7 +181,15 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         failed = false
         refreshStatus()
         if selectedTab == .xhx && !xhxLoaded { loadTab(.xhx) }
+        preloadOtherIfReady()
         startCaptchaWatcher()
+    }
+
+    /// 两个网关都就绪后，预加载非当前标签页：切换标签零等待、零闪屏。
+    private func preloadOtherIfReady() {
+        guard wbReady && xhxReady else { return }
+        if selectedTab == .workbuddy && !xhxLoaded { loadTab(.xhx) }
+        if selectedTab == .xhx && !wbLoaded { loadTab(.workbuddy) }
     }
 
     private func completePollCycle() {

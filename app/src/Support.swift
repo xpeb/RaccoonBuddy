@@ -10,6 +10,10 @@ enum Gateway {
     /// 统一品牌蓝 #2563EB（与 RaccoonBuddy 图标、统一面板一致）。
     static let accent = Color(red: 37.0 / 255.0, green: 99.0 / 255.0, blue: 235.0 / 255.0)
     static let accentUIColor = UIColor(red: 37.0 / 255.0, green: 99.0 / 255.0, blue: 235.0 / 255.0, alpha: 1)
+    /// 面板底色 #0c0e14：WebView 初始底色与面板一致，加载/切换时不会闪白或闪蓝。
+    static let panelBackgroundUIColor = UIColor(red: 12.0 / 255.0, green: 14.0 / 255.0, blue: 20.0 / 255.0, alpha: 1)
+    static let panelBackground = Color(red: 12.0 / 255.0, green: 14.0 / 255.0, blue: 20.0 / 255.0)
+    static let headerBackground = Color(red: 20.0 / 255.0, green: 23.0 / 255.0, blue: 31.0 / 255.0)
 
     /// 统一网关端口：WorkBuddy 与 Raccoon 合并为单网关，共用 7890 端口。
     static let gatewayPort: Int32 = 7890

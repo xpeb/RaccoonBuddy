@@ -12,7 +12,7 @@ struct ContentView: View {
                         selectedTab: model.selectedTab)
                 .transaction { $0.animation = nil }
         }
-        .background(Color(.systemBackground))
+        .background(Gateway.panelBackground)
         .onAppear { model.onAppear() }
         .onChange(of: model.selectedTab) { _, tab in model.onTabChange(tab) }
         .onChange(of: model.dialog?.id) { _, _ in dialogText = model.dialog?.defaultText ?? "" }
@@ -32,6 +32,7 @@ struct ContentView: View {
         .fullScreenCover(item: $model.captchaTask) { task in
             CaptchaView(task: task, apiKey: model.apiKey(), onFinish: { _ in model.captchaTask = nil })
         }
+        .preferredColorScheme(.dark)
     }
 
     private var header: some View {
@@ -45,7 +46,7 @@ struct ContentView: View {
                 Spacer(minLength: 8)
                 Text("音频保活")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(white: 0.62))
                 Toggle("", isOn: Binding(get: { model.keepAlive }, set: { model.setKeepAlive($0) }))
                     .labelsHidden()
                     .tint(Gateway.accent)
@@ -61,6 +62,6 @@ struct ContentView: View {
         .padding(.horizontal, 12)
         .padding(.top, 6)
         .padding(.bottom, 8)
-        .background(Color(.systemBackground))
+        .background(Gateway.headerBackground)
     }
 }
