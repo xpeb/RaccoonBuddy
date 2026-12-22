@@ -41,7 +41,6 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     private var captchaTimer: Timer?
     private var captchaChecking = false
     private var keepAliveStarted = false
-    private var pendingUnload: DispatchWorkItem?
     static let processPool = WKProcessPool()
     private lazy var probeSession: URLSession = {
         let sc = URLSessionConfiguration.ephemeral
@@ -57,6 +56,8 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         prepareStorage()
         wbWebView = makeWebView()
         xhxWebView = makeWebView()
+        NotificationCenter.default.addObserver(self, selector: #selector(onMemoryWarning),
+                                               name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         AudioKeepAlive.shared.onStateChange = { [weak self] _, message in
             guard let self, !message.isEmpty else { return }
             DispatchQueue.main.async {
@@ -250,7 +251,6 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     }
 
     func onTabChange(_ tab: GatewayTab) {
-        pendingUnload?.cancel()
         let ready = tab == .workbuddy ? wbReady : xhxReady
         let loaded = tab == .workbuddy ? wbLoaded : xhxLoaded
         if ready {
@@ -258,14 +258,12 @@ final class GatewayModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         } else {
             startPolling()
         }
-        // 后台标签页闲置 120 秒后卸载页面，降低常驻内存；切回时自动重载。
-        let other: GatewayTab = tab == .workbuddy ? .xhx : .workbuddy
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.selectedTab == tab else { return }
-            self.unloadTab(other)
-        }
-        pendingUnload = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 120, execute: work)
+    }
+
+    /// 仅在系统内存告警时卸载后台标签页；平时两个页面常驻，切换零重载零闪屏。
+    @objc private func onMemoryWarning() {
+        let other: GatewayTab = selectedTab == .workbuddy ? .xhx : .workbuddy
+        unloadTab(other)
     }
 
     private func unloadTab(_ tab: GatewayTab) {

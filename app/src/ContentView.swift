@@ -7,15 +7,10 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            ZStack {
-                WebView(webView: model.wbWebView)
-                    .opacity(model.selectedTab == .workbuddy ? 1 : 0)
-                    .allowsHitTesting(model.selectedTab == .workbuddy)
-                WebView(webView: model.xhxWebView)
-                    .opacity(model.selectedTab == .xhx ? 1 : 0)
-                    .allowsHitTesting(model.selectedTab == .xhx)
-            }
-            .transaction { $0.animation = nil }
+            DualWebView(wbWebView: model.wbWebView,
+                        xhxWebView: model.xhxWebView,
+                        selectedTab: model.selectedTab)
+                .transaction { $0.animation = nil }
         }
         .background(Color(.systemBackground))
         .onAppear { model.onAppear() }

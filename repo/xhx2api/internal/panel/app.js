@@ -3188,6 +3188,7 @@ if ($('btnRefresh')) $('btnRefresh').onclick = async () => {
   const btn = $('btnRefresh');
   btn.disabled = true;
   btn.classList.add('loading');
+  let ok = true;
   try {
     await loadOverview(true);
     if (view === 'models') await loadModels(true);
@@ -3196,10 +3197,14 @@ if ($('btnRefresh')) $('btnRefresh').onclick = async () => {
     if (view === 'points') await loadPoints(true);
     if (view === 'config') await loadConfig();
     if (view === 'logs') { await Promise.all([loadLogs(true), loadRequests(true)]); }
+  } catch (e) {
+    ok = false;
+    if (!/密钥无效/.test(e.message || '')) toast('刷新失败：' + (e.message || '未知错误'), 'err');
   } finally {
     btn.disabled = false;
     btn.classList.remove('loading');
   }
+  if (ok) toast('已刷新', 'ok');
 };
 function refreshVisible() {
   if (document.visibilityState !== 'visible') return;
